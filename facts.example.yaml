@@ -1,0 +1,57 @@
+# Copy to facts.yaml and fill in. The AI may only claim what is written here.
+# Every service, portfolio item and claim needs a unique id; replies must cite them.
+
+owner_name: "Your Name"
+business_name: "Your Studio"
+
+target_customers: >
+  Small and mid-size local businesses in India (restaurants, clinics, salons, real estate
+  agents, coaching centres) whose website is missing, outdated or slow on mobile.
+
+services:
+  - id: svc-web
+    name: Website design and development
+    detail: Fast, mobile-first business websites with contact forms and WhatsApp buttons.
+  - id: svc-seo
+    name: Local SEO setup
+    detail: Google Business Profile setup and on-page SEO for local searches.
+
+portfolio:
+  - id: pf-1
+    title: "Example project"
+    url: "https://example.com"
+    detail: "One line on what you built. Replace with a real project."
+
+claims:
+  - id: c-exp
+    text: "Replace with a true fact, e.g. years of experience."
+
+never_say:
+  - Prices, quotes, discounts or budgets
+  - Timelines or delivery dates
+  - Guarantees of rankings, traffic or sales
+  - Client names or results not listed above
+
+# Domains that are never leads (directories, marketplaces, social sites)
+skip_domains:
+  - justdial.com
+  - indiamart.com
+  - sulekha.com
+  - facebook.com
+  - instagram.com
+  - linkedin.com
+  - youtube.com
+  - zomato.com
+  - swiggy.com
+  - practo.com
+  - google.com
+  - wikipedia.org
+  - tripadvisor.com
+  - magicbricks.com
+  - 99acres.com
+
+# Directions for the AI when it writes Google queries
+search_hints:
+  - "dentist clinic Indore official website"
+  - "boutique Bhopal contact us"
+  - "coaching institute Jaipur about us"

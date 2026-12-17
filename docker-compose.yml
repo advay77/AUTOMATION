@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./facts.yaml:/app/facts.yaml:ro
+    ports:
+      - "127.0.0.1:8000:8000"   # only reachable from the server itself; the tunnel exposes the webhook
+
+  # Free public HTTPS URL for the WhatsApp webhook. Start with: docker compose --profile tunnel up -d
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - app
+    profiles: ["tunnel"]

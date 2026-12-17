@@ -1,0 +1,117 @@
+"""Settings, read from the environment or a .env file.
+
+Thresholds that you may want to change while the system runs (approval mode,
+pause) live in the database `settings` table instead; see app/db.py.
+"""
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Storage and files
+    db_path: str = "data/outreach.db"
+    backup_dir: str = "data/backups"
+    facts_path: str = "facts.yaml"
+    timezone: str = "Asia/Kolkata"
+
+    # Admin API (POST /admin/*). Empty disables the admin endpoints.
+    admin_token: str = ""
+
+    # Claude. The SDK reads ANTHROPIC_API_KEY from the environment itself.
+    bulk_model: str = "claude-haiku-5-5"
+    chat_model: str = "claude-haiku-5-5"
+    llm_effort: str = "low"
+    usd_to_inr: float = 90.0
+    # $ per 1M tokens, for the cost log only. Re-check against current pricing.
+    price_in_per_mtok: float = 0.10
+    price_out_per_mtok: float = 0.50
+
+    # Lead discovery
+    serper_api_key: str = ""
+    serper_queries_per_run: int = 8
+    serper_results_per_query: int = 10
+    serper_country: str = "in"
+    osm_enabled: bool = True
+    osm_areas: str = ""  # semicolon list of area names, e.g. "Indore;Bhopal"
+    osm_tags: str = "amenity=restaurant;amenity=dentist;office=estate_agent;shop=clothes"
+    osm_limit_per_query: int = 40
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    hunter_api_key: str = ""
+
+    # Pipeline sizes per run
+    enrich_batch: int = 25
+    score_batch: int = 25
+    draft_batch: int = 15
+    fit_threshold: int = 60
+
+    # Email sending. MAILBOXES = "a@dom.com:app-password,b@dom.com:app-password"
+    mailboxes: str = ""
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    imap_host: str = "imap.gmail.com"
+    imap_port: int = 993
+    sender_name: str = ""
+    warmup_start_date: str = ""  # YYYY-MM-DD, the day real sends start
+    warmup_start_per_inbox: int = 5
+    warmup_step_per_day: int = 2
+    max_per_inbox_per_day: int = 25
+    sends_per_inbox_per_tick: int = 2
+    send_window_start_hour: int = 10
+    send_window_end_hour: int = 18
+    followup_days: str = "3,7"
+    bounce_pause_rate: float = 0.03
+    bounce_min_sample: int = 20
+
+    # Conversation rules
+    handoff_score: int = 50
+    max_ai_replies: int = 4
+    approval_mode_default: str = "manual"  # manual | auto
+
+    # Telegram (approvals + alerts). Free.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Owner email for hot-lead alerts (sent from the first mailbox)
+    owner_email: str = ""
+
+    # WhatsApp Cloud API (Meta, direct)
+    wa_phone_number_id: str = ""
+    wa_access_token: str = ""
+    wa_verify_token: str = ""
+    wa_app_secret: str = ""
+    wa_display_number: str = Field(default="", description="E.164 without +, used in wa.me links")
+    wa_graph_version: str = "v21.0"
+
+    def mailbox_list(self) -> list[tuple[str, str]]:
+        boxes = []
+        for item in self.mailboxes.split(","):
+            item = item.strip()
+            if not item or ":" not in item:
+                continue
+            address, password = item.split(":", 1)
+            boxes.append((address.strip(), password.strip()))
+        return boxes
+
+    def osm_area_list(self) -> list[str]:
+        return [a.strip() for a in self.osm_areas.split(";") if a.strip()]
+
+    def osm_tag_list(self) -> list[tuple[str, str]]:
+        tags = []
+        for item in self.osm_tags.split(";"):
+            if "=" in item:
+                key, value = item.split("=", 1)
+                tags.append((key.strip(), value.strip()))
+        return tags
+
+    def followup_day_list(self) -> list[int]:
+        return [int(d) for d in self.followup_days.split(",") if d.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
