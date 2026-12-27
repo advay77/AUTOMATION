@@ -56,8 +56,14 @@ class Settings(BaseSettings):
     serper_country: str = "in"
     osm_enabled: bool = True
     osm_areas: str = ""  # semicolon list of area names, e.g. "Indore;Bhopal"
-    osm_tags: str = "amenity=restaurant;amenity=dentist;office=estate_agent;shop=clothes"
-    osm_limit_per_query: int = 40
+    osm_tags: str = (
+        "amenity=dentist;amenity=clinic;amenity=restaurant;amenity=cafe;amenity=beauty_salon;"
+        "office=estate_agent;office=architect;office=educational_institution;"
+        "shop=clothes;shop=jewelry;shop=furniture;shop=beauty;shop=travel_agency;"
+        "tourism=hotel;tourism=guest_house;leisure=fitness_centre;healthcare=physiotherapist"
+    )
+    osm_limit_per_query: int = 500  # businesses with a website or email, per area
+    osm_new_per_run: int = 40  # new leads added per day, so the free AI limits can keep up
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     hunter_api_key: str = ""
 

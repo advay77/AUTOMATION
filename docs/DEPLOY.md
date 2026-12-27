@@ -12,8 +12,9 @@ Order matters: start the slow steps (domain warmup, Meta verification) first.
 
 ## 2. Telegram bot (5 minutes)
 
-1. Message `@BotFather`, run `/newbot`, copy the token into `TELEGRAM_BOT_TOKEN`.
-2. Send any message to your new bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id` into `TELEGRAM_CHAT_ID`.
+1. Message `@BotFather`, run `/newbot`, copy the token into `TELEGRAM_BOT_TOKEN` in `.env`.
+2. On your PC, run `python scripts/telegram_setup.py`, open the link it prints and press Start. It fills in `TELEGRAM_CHAT_ID` and sends a test message.
+3. Restart the app. On a server, copy both `TELEGRAM_` lines into its `.env`.
 
 ## 3. AI keys
 

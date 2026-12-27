@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from urllib.parse import urlparse
 
 import httpx
@@ -114,58 +115,77 @@ def run_serper() -> int:
 
 # ---------- OpenStreetMap ----------
 
-def overpass_query(area: str, key: str, value: str, limit: int) -> str:
-    selector = f'["{key}"]' if value == "*" else f'["{key}"="{value}"]'
-    safe_area = area.replace('"', "")
-    return (
-        f'[out:json][timeout:60];area["name"="{safe_area}"]->.a;'
-        f"(nwr{selector}[\"name\"](area.a););out center tags {limit};"
-    )
+OSM_CONTACT_KEYS = '[~"^(website|contact:website|email|contact:email)$"~"."]'
+
+
+def overpass_query(area: str, tags: list[tuple[str, str]], limit: int) -> str:
+    """One query per area for every kind of business, only those with a website or email."""
+    safe_area = area.replace('"', "").replace("\\", "")
+    parts = "".join(
+        (f'nwr["{key}"]' if value == "*" else f'nwr["{key}"="{value}"]') + f'["name"]{OSM_CONTACT_KEYS}(area.a);'
+        for key, value in tags)
+    return f'[out:json][timeout:60];area["name"="{safe_area}"]->.a;({parts});out center tags {limit};'
+
+
+def osm_search(area: str) -> list[dict]:
+    """The free server refuses bursts (429) and is sometimes busy (504), so wait and try again."""
+    s = get_settings()
+    for wait in (15, 45, None):
+        resp = httpx.post(s.overpass_url, data={"data": overpass_query(area, s.osm_tag_list(), s.osm_limit_per_query)},
+                          timeout=90, headers={"User-Agent": "lead-finder/1.0"})
+        if resp.status_code not in (429, 504) or wait is None:
+            break
+        time.sleep(wait)
+    resp.raise_for_status()
+    return resp.json().get("elements", [])
+
+
+def _add_osm_business(conn, tags: dict, area: str) -> bool:
+    website = (tags.get("website") or tags.get("contact:website") or "").split(";")[0].strip() or None
+    email = (tags.get("email") or tags.get("contact:email") or "").split(";")[0].strip().lower() or None
+    domain = domain_of(website)
+    if not domain and email and "@" in email:
+        mail_domain = email.split("@", 1)[1]
+        domain = None if mail_domain in FREE_MAIL_DOMAINS else mail_domain
+    if is_skipped(domain):
+        return False
+    if email and conn.execute("SELECT 1 FROM contacts WHERE email = ?", (email,)).fetchone():
+        return False  # without a domain this is the only way to see that we already have them
+    kind = next((f"{k}={tags[k]}" for k, v in get_settings().osm_tag_list() if k in tags and v in ("*", tags[k])), None)
+    return db.insert_lead(
+        conn, source="osm", domain=domain, business_name=tags.get("name"),
+        website=website, phone=tags.get("phone") or tags.get("contact:phone"),
+        city=tags.get("addr:city") or area, category=kind, raw_json=json.dumps(tags)[:4000], email=email,
+    ) is not None
 
 
 def run_osm() -> int:
     s = get_settings()
-    if not s.osm_enabled or not s.osm_area_list():
+    areas = s.osm_area_list()
+    if not s.osm_enabled or not areas:
         log.info("osm: no areas configured, skipped")
         return 0
     added = 0
-    for area in s.osm_area_list():
-        for key, value in s.osm_tag_list():
-            label = f"{value.replace('_', ' ')} in {area}"
-            activity.doing("find", f"Searching OpenStreetMap for {label}")
-            try:
-                resp = httpx.post(s.overpass_url, data={"data": overpass_query(area, key, value, s.osm_limit_per_query)},
-                                  timeout=90, headers={"User-Agent": "lead-finder/1.0"})
-                resp.raise_for_status()
-                elements = resp.json().get("elements", [])
-            except (httpx.HTTPError, ValueError) as exc:
-                log.warning("osm %s %s=%s failed: %s", area, key, value, exc)
-                activity.api_call("openstreetmap", "search", ok=False)
-                activity.event("find", f"OpenStreetMap search failed: {label}", "warn")
-                continue
-            activity.api_call("openstreetmap", "search")
-            before = added
-            with db.connect() as conn:
-                for el in elements:
-                    tags = el.get("tags", {})
-                    website = tags.get("website") or tags.get("contact:website")
-                    email = tags.get("email") or tags.get("contact:email")
-                    domain = domain_of(website)
-                    if not domain and email and "@" in email:
-                        mail_domain = email.split("@", 1)[1].lower()
-                        domain = None if mail_domain in FREE_MAIL_DOMAINS else mail_domain
-                    if not website and not email:
-                        continue  # nothing to contact them by
-                    if is_skipped(domain):
-                        continue
-                    lead_id = db.insert_lead(
-                        conn, source="osm", domain=domain, business_name=tags.get("name"),
-                        website=website, phone=tags.get("phone") or tags.get("contact:phone"),
-                        city=tags.get("addr:city") or area, category=f"{key}={tags.get(key, value)}",
-                        raw_json=json.dumps(tags)[:4000], email=email,
-                    )
-                    added += lead_id is not None
-            activity.event("find", f"Searched OpenStreetMap for {label}: {added - before} new businesses")
+    for i, area in enumerate(areas, start=1):
+        activity.doing("find", f"Searching OpenStreetMap for businesses in {area}", i, len(areas))
+        try:
+            elements = osm_search(area)
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("osm %s failed: %s", area, exc)
+            activity.api_call("openstreetmap", "search", ok=False)
+            activity.event("find", f"OpenStreetMap search failed: {area}", "warn")
+            continue
+        activity.api_call("openstreetmap", "search")
+        # Share the daily limit between areas; what is left over is picked up on the next runs.
+        room = (s.osm_new_per_run - added) // (len(areas) - i + 1)
+        new = 0
+        with db.connect() as conn:
+            for el in elements:
+                if new >= room:
+                    break
+                new += _add_osm_business(conn, el.get("tags", {}), area)
+        added += new
+        activity.event("find", f"Searched OpenStreetMap in {area}: {new} new businesses")
     log.info("osm: %d new leads", added)
     return added
 

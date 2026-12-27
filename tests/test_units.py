@@ -3,6 +3,8 @@ import hmac
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+import httpx
+
 from app import db, enrich, mailer, whatsapp
 from app.discovery import domain_of, overpass_query
 
@@ -30,8 +32,32 @@ def test_domain_of():
 
 
 def test_overpass_query_shapes():
-    q = overpass_query('Ind"ore', "craft", "*", 10)
-    assert '["craft"]' in q and 'Indore' in q and "out center tags 10" in q
+    q = overpass_query('Ind"ore', [("craft", "*"), ("shop", "clothes")], 10)
+    assert 'nwr["craft"]["name"]' in q and 'nwr["shop"="clothes"]' in q
+    assert '"Indore"' in q and "out center tags 10" in q
+
+
+def test_osm_waits_when_busy_and_shares_the_daily_limit(monkeypatch):
+    from app import discovery
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "osm_areas", "A;B")
+    monkeypatch.setattr(get_settings(), "osm_new_per_run", 4)
+    monkeypatch.setattr(discovery.time, "sleep", lambda _: None)
+    calls = []
+
+    def post(url, data, **_):
+        calls.append(data)
+        request = httpx.Request("POST", url)
+        if len(calls) == 1:
+            return httpx.Response(429, request=request)
+        area = "a" if '"A"' in data["data"] else "b"
+        shops = [{"tags": {"name": "S", "shop": "clothes", "email": f"{area}{i}@gmail.com"}} for i in range(5)]
+        return httpx.Response(200, request=request, json={"elements": shops})
+    monkeypatch.setattr(discovery.httpx, "post", post)
+    assert discovery.run_osm() == 4 and len(calls) == 3
+    assert discovery.run_osm() == 4  # carries on with the ones not added yet
+    assert discovery.run_osm() == 2
+    assert discovery.run_osm() == 0  # nobody is added twice
 
 
 def test_extract_and_pick_email():

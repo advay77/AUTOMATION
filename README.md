@@ -80,6 +80,8 @@ See [docs/DEPLOY.md](docs/DEPLOY.md): Oracle Always Free VM, Docker Compose with
 
 ## Telegram
 
+Setup: put the token from `@BotFather` in `.env`, then run `python scripts/telegram_setup.py`.
+
 Buttons on every draft: **Approve**, **Edit** (reply to the bot's prompt with new text), **Reject**.
 
 Commands: `/status`, `/manual`, `/auto`, `/pause`, `/resume`, `/discover`.
