@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from app import activity, db, llm, notify
 from app.config import get_settings
@@ -92,6 +93,11 @@ def email_footer(lead: dict) -> str:
 
 def run_drafting() -> int:
     s = get_settings()
+    if not Path(s.facts_path).exists():
+        # The sample sheet would make the AI claim things that are not true about the owner.
+        log.warning("drafting skipped: %s is missing", s.facts_path)
+        activity.event("write", "Not writing emails yet: facts.yaml with your real details is missing", "warn")
+        return 0
     with db.connect() as conn:
         leads = [dict(r) for r in conn.execute(
             "SELECT * FROM leads WHERE state = ? ORDER BY fit_score DESC LIMIT ?", (db.QUALIFIED, s.draft_batch))]

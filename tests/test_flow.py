@@ -163,3 +163,14 @@ def test_api_health_and_whatsapp_verify(monkeypatch):
         assert client.get("/webhooks/whatsapp", params={"hub.mode": "subscribe", "hub.verify_token": "no",
                                                         "hub.challenge": "42"}).status_code == 403
         assert client.post("/webhooks/whatsapp", content=b"{}").status_code == 401
+
+
+def test_no_drafts_without_a_real_facts_sheet(monkeypatch, sent_mail, alerts):
+    fake_llm(monkeypatch)
+    lead_id = make_enriched_lead()
+    outreach.run_scoring()
+    monkeypatch.setenv("FACTS_PATH", "no-such-facts.yaml")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    assert outreach.run_drafting() == 0
+    assert lead_state(lead_id) == db.QUALIFIED
