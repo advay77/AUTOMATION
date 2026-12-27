@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    owner_name: str = ""  # shown on the dashboard
     # Owner email for hot-lead alerts (sent from the first mailbox)
     owner_email: str = ""
 

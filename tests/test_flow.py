@@ -35,7 +35,7 @@ def alerts(monkeypatch):
 def fake_llm(monkeypatch, turn: ConversationTurn | None = None):
     def parse(*, schema, **_):
         if schema is FitScore:
-            return FitScore(fit_score=80, reasons=["old site"], personal_hook="Your menu page is a PDF", disqualify=False)
+            return FitScore(business_name="", business_type="cafe", fit_score=80, reasons=["old site"], personal_hook="Your menu page is a PDF", disqualify=False)
         if schema is EmailDraft:
             return EmailDraft(subject="Quick idea for your menu", body="Hi, saw your menu is a PDF.",
                               followup_1="Just checking in.", followup_2="Last note from me.", claims_used=["svc-web"])

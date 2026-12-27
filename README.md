@@ -51,7 +51,7 @@ Without a Claude key, anyone who replies is handed straight to you.
 
 ## Dashboard
 
-Set `ADMIN_TOKEN` in `.env` to a long random value, start the app and open http://127.0.0.1:8000. The password is that value. It has five sections: Overview (what the AI is doing now, and how many businesses got how far), Businesses (pick one to see its contact details, score and why), Messages, Credits and cost, and System. It updates every few seconds and is read-only.
+Set `ADMIN_TOKEN` in `.env` to a long random value, start the app and open http://127.0.0.1:8000. The password is that value. The Dashboard page shows people reached, emails, replies and hot leads, a performance chart, how well the leads fit, the path from found to client, what each AI job is doing, the best leads, what needs you, and cost. Businesses (pick one to see its contact details, score and why), Messages, Credits and cost, and System have their own pages. The moon button switches between day and night. It updates every few seconds and is read-only. Set `OWNER_NAME` to show your name.
 
 To look at it without any keys, with made-up data that costs nothing and sends nothing:
 

@@ -9,7 +9,7 @@ from app import conversation, dashboard, db, gemini, llm, notify, outreach
 from app.config import get_settings
 from app.schemas import ConversationTurn, FitScore
 
-ANSWER = {"fit_score": 80, "reasons": ["old site"], "personal_hook": "PDF menu", "disqualify": False}
+ANSWER = {"business_name": "Cafe", "business_type": "Cafe", "fit_score": 80, "reasons": ["old site"], "personal_hook": "PDF menu", "disqualify": False}
 
 
 @pytest.fixture

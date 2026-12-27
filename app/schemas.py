@@ -12,6 +12,9 @@ class SearchQueries(BaseModel):
 
 
 class FitScore(BaseModel):
+    business_name: str = Field(description="The real name only, without page titles, slogans or the city. "
+                                           "Empty if the text does not show it")
+    business_type: str = Field(description="One or two plain words in the singular, such as Dentist or Restaurant")
     fit_score: int = Field(description="0 to 100: how likely this business needs and can pay for the services")
     reasons: list[str] = Field(description="Short reasons for the score")
     personal_hook: str = Field(description="One specific, checkable observation from their website or listing")

@@ -137,3 +137,39 @@ def test_usage_counts_tokens_and_searches():
     assert (snap["usage"]["gemini"]["calls"], snap["usage"]["gemini"]["tokens_in"]) == (1, 900)
     assert sum(m["calls"] for m in snap["cost"]["minutes"]) == 2
     assert sum(d["calls"] for d in snap["cost"]["days"]) == 2
+
+
+def test_home_page_numbers():
+    with db.connect() as conn:
+        for i, (score, state, kind) in enumerate(((90, "qualified", "Dentist"), (70, "contacted", "Dentist"),
+                                                  (40, "rejected", "Cafe"), (0, "rejected", None))):
+            lead_id = db.insert_lead(conn, source="serper", domain=f"b{i}.in", business_name=f"B{i}",
+                                     email=f"a@b{i}.in", category=kind)
+            conn.execute("UPDATE leads SET fit_score = ?, state = ? WHERE id = ?", (score, state, lead_id))
+            if state == "contacted":
+                for step in ("first", "followup1"):
+                    conn.execute("INSERT INTO messages(lead_id, channel, direction, kind, body, status, sent_at, created_at) "
+                                 "VALUES (?, 'email', 'out', ?, 'x', 'sent', ?, ?)",
+                                 (lead_id, step, db.now_iso(), db.now_iso()))
+    snap = dashboard.snapshot()
+    today = {k: v[-1] for k, v in snap["series"]["today"].items()}
+    assert today == {k: v[-1] for k, v in snap["series"]["per_day"].items()}
+    assert (today["found"], today["good"], today["reached"], today["emails"]) == (4, 2, 1, 2)
+    assert len(snap["series"]["times"]) == len(snap["series"]["today"]["found"]) <= 26
+    assert snap["confidence"]["score"] == 80
+    assert [b["count"] for b in snap["confidence"]["bands"]] == [1, 1, 1, 1]
+    assert [b["name"] for b in snap["best"]] == ["B0", "B1"]
+    assert snap["types"] == [{"name": "Dentist", "count": 2}]
+
+
+def test_missing_setup_shows_as_needs(monkeypatch):
+    monkeypatch.setenv("FACTS_PATH", "missing.yaml")
+    monkeypatch.setenv("MAILBOXES", "")
+    monkeypatch.setenv("BULK_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    snap = dashboard.snapshot()
+    team = {t["id"]: t["status"] for t in snap["team"]}
+    assert (team["write"], team["send"]) == ("Needs your details", "Needs an inbox")
+    assert "Send your details" in [t["title"] for t in snap["todo"]]

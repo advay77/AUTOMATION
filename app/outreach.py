@@ -24,13 +24,14 @@ def _lead_brief(lead: dict) -> str:
     )
 
 
-def score_system() -> str:
+def score_system(known_types: list[str] | None = None) -> str:
+    types = f"For business_type, reuse one of these when it fits: {', '.join(known_types)}. " if known_types else ""
     return (
         "You judge whether a business is a good client for the freelancer in the facts sheet. "
         "Score 0-100 for how likely they need these services and can pay. Disqualify directories, "
         "marketplaces, news sites, government bodies, big brands and anything that is not one business. "
-        "The personal hook must be a concrete detail from the given text; never invent one.\n\nFacts sheet:\n"
-        + get_facts().as_prompt_text()
+        "The personal hook must be a concrete detail from the given text; never invent one. "
+        + types + "\n\nFacts sheet:\n" + get_facts().as_prompt_text()
     )
 
 
@@ -39,7 +40,11 @@ def run_scoring() -> int:
     with db.connect() as conn:
         leads = [dict(r) for r in conn.execute(
             "SELECT * FROM leads WHERE state = ? ORDER BY id LIMIT ?", (db.ENRICHED, s.score_batch))]
-    system = score_system()
+        # OpenStreetMap leads start with a raw tag such as amenity=dentist, which is not a type
+        known = [r["category"] for r in conn.execute(
+            "SELECT category, COUNT(*) n FROM leads WHERE fit_score IS NOT NULL AND category NOT LIKE '%=%' "
+            "GROUP BY category ORDER BY n DESC LIMIT 20")]
+    system = score_system(known)
     done = 0
     for i, lead in enumerate(leads, start=1):
         name = lead["business_name"] or lead["domain"]
@@ -56,10 +61,14 @@ def run_scoring() -> int:
         qualified = (not result.disqualify) and result.fit_score >= s.fit_threshold
         with db.connect() as conn:
             conn.execute(
-                "UPDATE leads SET fit_score = ?, fit_reasons = ?, personal_hook = ? WHERE id = ?",
-                (result.fit_score, "; ".join(result.reasons), result.personal_hook, lead["id"]),
+                "UPDATE leads SET fit_score = ?, fit_reasons = ?, personal_hook = ?, "
+                "business_name = COALESCE(NULLIF(?, ''), business_name), category = COALESCE(NULLIF(?, ''), category) "
+                "WHERE id = ?",
+                (result.fit_score, "; ".join(result.reasons), result.personal_hook, result.business_name.strip(),
+                 result.business_type.strip().capitalize(), lead["id"]),
             )
             db.set_lead_state(conn, lead["id"], db.QUALIFIED if qualified else db.REJECTED)
+        name = result.business_name.strip() or name
         activity.event("score", f"{name} scored {result.fit_score}/100, {'kept' if qualified else 'dropped'}",
                        "good" if qualified else "info")
         done += 1

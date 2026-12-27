@@ -53,7 +53,7 @@ class FakeMessages:
             out = SearchQueries(queries=[f"{rng.choice(KINDS).lower()} in {rng.choice(CITIES)}" for _ in range(3)])
         elif output_format is FitScore:
             score = rng.randint(35, 95)
-            out = FitScore(fit_score=score, reasons=["old website"], personal_hook="No online booking", disqualify=False)
+            out = FitScore(business_name="", business_type=rng.choice(KINDS), fit_score=score, reasons=["old website"], personal_hook="No online booking", disqualify=False)
         elif output_format is EmailDraft:
             out = EmailDraft(subject="Quick idea for your website", body="Hi, a small idea for you.",
                              followup_1="Checking in.", followup_2="Last note.", claims_used=[])

@@ -228,26 +228,157 @@ def _funnel(conn) -> list[dict]:
     ]
 
 
-def _todo(conn) -> list[str]:
+def _todo(conn) -> list[dict]:
     """What only the owner can do, most urgent first."""
-    if demo:
-        return []
     s = get_settings()
     out = []
-    if not llm.configured(s.bulk_provider):
-        out.append(f"Add your {s.bulk_provider.capitalize()} key, so businesses can be scored")
-    if not Path(s.facts_path).exists():
-        out.append("Add your details in facts.yaml, so emails can be written")
+
+    def add(title: str, why: str) -> None:
+        out.append({"title": title, "why": why})
+
+    recent = _utc(datetime.now(timezone.utc) - timedelta(days=3))
+    for r in conn.execute("SELECT business_name, domain FROM leads WHERE state = 'handed_off' AND updated_at >= ? "
+                          "ORDER BY updated_at DESC LIMIT 3", (recent,)):
+        add(f"Answer {r['business_name'] or r['domain'] or 'a hot lead'}", "They are a hot lead")
     waiting = conn.execute("SELECT COUNT(*) FROM messages WHERE status = 'pending_approval'").fetchone()[0]
     if waiting:
-        out.append(f"Approve {waiting} waiting {'email' if waiting == 1 else 'emails'} on Telegram")
+        add(f"Approve {waiting} {'email' if waiting == 1 else 'emails'}", "Waiting for you on Telegram")
+    if demo:
+        return out
+    if not llm.configured(s.bulk_provider):
+        add(f"Add your {s.bulk_provider.capitalize()} key", "So businesses can be scored")
+    if not Path(s.facts_path).exists():
+        add("Send your details", "So emails can be written")
     if not (s.telegram_bot_token and s.telegram_chat_id):
-        out.append("Connect Telegram, so you can approve emails")
+        add("Connect Telegram", "So you can approve emails")
     if not s.mailbox_list():
-        out.append("Add your email inboxes, so emails can be sent")
+        add("Add your email inboxes", "So emails can go out")
     elif not llm.configured(s.chat_provider):
-        out.append(f"Add your {s.chat_provider.capitalize()} key, so replies can be answered")
+        add(f"Add your {s.chat_provider.capitalize()} key", "So replies can be answered")
     return out
+
+
+def _team(conn, steps: list[dict], now: datetime) -> list[dict]:
+    """The six AI jobs: what each did today, and what it is waiting for."""
+    s = get_settings()
+    by_id = {x["id"]: x for x in steps}
+    cap = mailer.cap_for(now.date()) * len(s.mailbox_list()) if demo or now.weekday() < 5 else 0
+    recent = _utc(datetime.now(timezone.utc) - timedelta(days=3))
+    hot = conn.execute("SELECT COUNT(*) FROM leads WHERE state = 'handed_off' AND updated_at >= ?",
+                       (recent,)).fetchone()[0]
+    to_approve = by_id["approve"]["waiting"]
+    need = {}
+    if not demo:
+        if not (s.serper_api_key or (s.osm_enabled and s.osm_area_list())):
+            need["find"] = "Needs a search key"
+        if not llm.configured(s.bulk_provider):
+            need["score"] = need["write"] = f"Needs {s.bulk_provider.capitalize()} key"
+        elif not Path(s.facts_path).exists():
+            need["write"] = "Needs your details"
+        if not s.mailbox_list():
+            need["send"] = "Needs an inbox"
+        if not llm.configured(s.chat_provider):
+            need["reply"] = f"Needs {s.chat_provider.capitalize()} key"
+    if to_approve:
+        need.setdefault("write", f"{to_approve} need your OK")
+    if hot:
+        need.setdefault("reply", f"{hot} for you")
+    out = []
+    for key, name, does, unit in (
+        ("find", "Finder", "Looks for businesses", "found today"),
+        ("enrich", "Email hunter", "Reads their websites", "emails today"),
+        ("score", "Judge", "Scores the fit", "scored today"),
+        ("write", "Writer", "Writes personal emails", "written today"),
+        ("send", "Sender", "Sends and follows up", f"of {cap} allowed today" if cap else "sent today"),
+        ("reply", "Replier", "Answers and hands over", "replies today"),
+    ):
+        x = by_id[key]
+        if x["live"]:
+            status, kind = "Working", "live"
+        elif key in need:
+            status, kind = need[key], "need"
+        elif x["waiting"]:
+            status, kind = f"{x['waiting']} left", ""
+        else:
+            status, kind = ("Done" if x["today"] else "Resting"), ""
+        out.append({"id": key, "name": name, "does": does, "today": x["today"], "unit": unit,
+                    "status": status, "kind": kind})
+    return out
+
+
+def _stamps(conn) -> dict[str, list[tuple[datetime, float]]]:
+    """When each thing on the performance chart happened."""
+    s = get_settings()
+    queries = {
+        "found": "SELECT created_at t, 1 v FROM leads",
+        "mails": "SELECT MIN(created_at) t, 1 v FROM contacts WHERE email IS NOT NULL GROUP BY lead_id",
+        "good": "SELECT COALESCE((SELECT MAX(c.created_at) FROM llm_calls c WHERE c.lead_id = l.id "
+                "AND c.workflow = 'score'), l.updated_at) t, 1 v FROM leads l "
+                f"WHERE l.fit_score >= {int(s.fit_threshold)} AND l.state != 'rejected'",
+        "reached": "SELECT MIN(sent_at) t, 1 v FROM messages WHERE direction = 'out' AND kind = 'first' "
+                   "AND status = 'sent' GROUP BY lead_id",
+        "emails": "SELECT sent_at t, 1 v FROM messages WHERE direction = 'out' AND status = 'sent' AND channel = 'email'",
+        "replies": "SELECT created_at t, 1 v FROM messages WHERE direction = 'in' AND kind = 'reply'",
+        "hot": "SELECT updated_at t, 1 v FROM leads WHERE state = 'handed_off'",
+        "tokens": "SELECT created_at t, input_tokens + output_tokens v FROM llm_calls",
+        "cost": f"SELECT created_at t, cost_inr v FROM ({SPEND})",
+    }
+    since = _utc(datetime.now(timezone.utc) - timedelta(days=15))
+    return {key: [(datetime.fromisoformat(r["t"]), r["v"]) for r in conn.execute(
+        f"SELECT MIN(t) t, SUM(v) v FROM ({sql}) WHERE t >= ? GROUP BY substr(t, 1, 16) ORDER BY 1", (since,))]
+        for key, sql in queries.items()}
+
+
+def _series(conn, now: datetime) -> dict:
+    """Each number per day for 14 days, and as a running total through today."""
+    stamps = _stamps(conn)
+    dates = [now.date() - timedelta(days=13 - i) for i in range(14)]
+    midnight = datetime.combine(now.date(), time.min, tzinfo=now.tzinfo)
+    first = min((t for rows in stamps.values() for t, _ in rows if t >= midnight), default=midnight)
+    first = first.astimezone(now.tzinfo).replace(second=0, microsecond=0)
+    minutes = max((now - first).total_seconds() / 60, 1)
+    step = next((m for m in (1, 2, 5, 10, 15, 30) if minutes / m <= 24), 60)
+    points = [first + timedelta(minutes=step * i) for i in range(int(minutes // step) + 1)] + [now]
+    days, today = {}, {}
+    for key, rows in stamps.items():
+        per_day: dict = defaultdict(float)
+        for t, v in rows:
+            per_day[t.astimezone(now.tzinfo).date()] += v
+        days[key] = [per_day[d] for d in dates]
+        today[key] = [sum(v for t, v in rows if midnight <= t <= p) for p in points[:-1]] + [per_day[now.date()]]
+    return {"days": [_utc(datetime.combine(d, time.min, tzinfo=now.tzinfo)) for d in dates], "per_day": days,
+            "times": [_utc(p) for p in points], "today": today}
+
+
+def _confidence(conn) -> dict:
+    """How well the kept leads fit, and how every scored business was judged."""
+    good = int(get_settings().fit_threshold)
+    strong = max(80, good)
+    rows = conn.execute("SELECT fit_score score, state = 'rejected' dropped FROM leads "
+                        "WHERE fit_score IS NOT NULL").fetchall()
+    kept = [r["score"] for r in rows if r["score"] >= good and not r["dropped"]]
+    weak = sum(0 < r["score"] < good for r in rows)
+    bands = [(f"Strong, {strong}+", sum(x >= strong for x in kept))]
+    if good < strong:
+        bands.append((f"Good, {good} to {strong - 1}", sum(x < strong for x in kept)))
+    bands += [(f"Weak, 1 to {good - 1}", weak), ("Not a fit", len(rows) - len(kept) - weak)]
+    return {"score": round(sum(kept) / len(kept)) if kept else None,
+            "bands": [{"name": n, "count": c} for n, c in bands]}
+
+
+def _best(conn) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        """SELECT id, business_name name, domain, city, state, fit_score score, fit_reasons reasons FROM leads
+           WHERE fit_score >= ? AND state NOT IN ('rejected', 'stopped') ORDER BY fit_score DESC, id LIMIT 8""",
+        (get_settings().fit_threshold,))]
+
+
+def _types(conn) -> list[dict]:
+    rows = [dict(r) for r in conn.execute(
+        """SELECT CASE WHEN category IS NULL OR category LIKE '%=%' THEN 'Other' ELSE category END name, COUNT(*) count
+           FROM leads WHERE fit_score >= ? AND state != 'rejected' GROUP BY 1 ORDER BY count DESC, name""",
+        (get_settings().fit_threshold,))]
+    return rows[:5]
 
 
 def _usage(conn) -> dict:
@@ -308,18 +439,21 @@ def snapshot() -> dict:
              "inbox": "Check inbox", "replies": "Send replies", "evening": "Daily report", "backup": "Backup"}
     runs, last = jobs.next_runs(), activity.last_runs()
     with db.connect() as conn:
+        steps = _steps(conn, now, day, month)
         sent = conn.execute(f"SELECT COUNT(*) FROM messages WHERE direction='out' AND status='sent' AND {COLD} "
                             "AND sent_at >= ?", (week,)).fetchone()[0]
         bounced = conn.execute("SELECT COUNT(*) FROM messages WHERE kind='bounce' AND created_at >= ?",
                                (week,)).fetchone()[0]
         return {
             "now": _utc(now), "timezone": get_settings().timezone, "demo": demo,
+            "owner": get_settings().owner_name or ("Demo" if demo else ""),
             "scheduler": demo or bool(runs), "paused": db.get_setting(conn, "paused") == "1",
             "mode": db.get_setting(conn, "approval_mode"),
             "ai_missing": "" if demo or llm.configured(get_settings().bulk_provider)
                           else get_settings().bulk_provider.capitalize(),
             "running": activity.running(),
-            "steps": _steps(conn, now, day, month),
+            "steps": steps, "team": _team(conn, steps, now), "series": _series(conn, now),
+            "confidence": _confidence(conn), "best": _best(conn), "types": _types(conn),
             "cost": _cost(conn, now, day, month),
             "work": _work(conn, day), "usage": _usage(conn), "funnel": _funnel(conn), "todo": _todo(conn),
             "apis": _apis(conn, day, month),
