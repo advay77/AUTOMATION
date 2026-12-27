@@ -5,6 +5,7 @@ pause) live in the database `settings` table instead; see app/db.py.
 """
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +22,17 @@ class Settings(BaseSettings):
 
     # Password for the dashboard and the admin API. Empty disables both.
     admin_token: str = ""
+
+    # Which AI does what: "gemini" or "claude". Bulk = searches, scoring, first emails. Chat = replies.
+    bulk_provider: Literal["gemini", "claude"] = "gemini"
+    chat_provider: Literal["gemini", "claude"] = "claude"
+
+    # Gemini (free tier)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_requests_per_minute: int = 8
+    gemini_price_in_per_mtok: float = 0.0
+    gemini_price_out_per_mtok: float = 0.0
 
     # Claude
     anthropic_api_key: str = ""

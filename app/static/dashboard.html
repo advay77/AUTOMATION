@@ -350,8 +350,7 @@ function drawLog() {
 }
 
 function draw() {
-  const claude = data.apis[0];
-  const [cls, text] = !data.scheduler ? ["bad", "Timetable off"] : !claude.ready ? ["warn", "Running, but Claude AI is not set up"] : data.paused ? ["warn", "Running, email sending paused"] : ["good", "Running"];
+  const [cls, text] = !data.scheduler ? ["bad", "Timetable off"] : data.ai_missing ? ["warn", `Running, but ${data.ai_missing} has no key yet`] : data.paused ? ["warn", "Running, email sending paused"] : ["good", "Running"];
   $("status").replaceChildren(el("span", { class: "dot " + cls }), text);
   $("mode").textContent = data.mode === "auto" ? "Safe replies go out on their own" : "You approve every email";
   const pace = data.cost.month_pace;

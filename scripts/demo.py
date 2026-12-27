@@ -20,12 +20,16 @@ sys.path.insert(0, str(ROOT))
 os.environ.update({
     "DB_PATH": str(Path(tempfile.mkdtemp(prefix="outreach-demo-")) / "demo.db"),
     "FACTS_PATH": str(ROOT / "facts.example.yaml"), "DISABLE_SCHEDULER": "1", "ADMIN_TOKEN": "demo",
-    "MAILBOXES": "hello@demo.example:x,team@demo.example:x", "ANTHROPIC_API_KEY": "", "SERPER_API_KEY": "demo",
+    "MAILBOXES": "hello@demo.example:x,team@demo.example:x", "ANTHROPIC_API_KEY": "demo", "BULK_PROVIDER": "claude", "SERPER_API_KEY": "demo",
     "HUNTER_API_KEY": "", "TELEGRAM_BOT_TOKEN": "demo", "TELEGRAM_CHAT_ID": "1", "OWNER_EMAIL": "",
     "WA_ACCESS_TOKEN": "", "OSM_ENABLED": "false", "WARMUP_START_DATE": "", "SERPER_QUERIES_PER_RUN": "3",
 })
 
 import uvicorn  # noqa: E402
+
+from app.config import Settings  # noqa: E402
+
+Settings.model_config["env_file"] = None  # never read the real .env
 
 from app import conversation, dashboard, db, discovery, enrich, jobs, llm, mailer, notify  # noqa: E402
 from app.main import app  # noqa: E402

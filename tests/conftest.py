@@ -18,7 +18,10 @@ def fresh_env(tmp_path, monkeypatch):
     monkeypatch.setenv("FACTS_PATH", str(ROOT / "facts.example.yaml"))
     monkeypatch.setenv("MAILBOXES", "a@send.test:pw1,b@send.test:pw2")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
-    from app.config import get_settings
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    from app.config import Settings, get_settings
+    monkeypatch.setitem(Settings.model_config, "env_file", None)  # never read the owner's real .env
     from app.facts import get_facts
     get_settings.cache_clear()
     get_facts.cache_clear()

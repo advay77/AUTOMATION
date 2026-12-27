@@ -1,12 +1,12 @@
 # AI client outreach
 
-Finds freelance leads, emails them, chats with anyone who replies, and hands the lead to you on Telegram once they are warm. Built for the lowest running cost: one Python process, SQLite, free lead sources and Claude Haiku 5.5.
+Finds freelance leads, emails them, chats with anyone who replies, and hands the lead to you on Telegram once they are warm. Built for the lowest running cost: one Python process, SQLite, free lead sources, Gemini's free tier for bulk work and Claude Haiku 5.5 for replies.
 
 ## What it does
 
 1. **Finds leads** every morning from OpenStreetMap (free, legal) and Google results through Serper (2,500 free queries).
 2. **Enriches** each lead: reads its website and takes a public business email from the site (Hunter only as a fallback).
-3. **Scores** fit 0 to 100 with Claude Haiku 5.5 and keeps leads at 60 or more.
+3. **Scores** fit 0 to 100 with Gemini and keeps leads at 60 or more.
 4. **Drafts** one personal first email plus two follow-ups. While approval mode is `manual`, every draft comes to Telegram first.
 5. **Sends** from your own Google Workspace inboxes on a slow ramp (5 a day per inbox, +2 a day, up to 25), weekdays 10:00 to 18:00 IST. Follow-ups go out on day 3 and day 7 in the same thread.
 6. **Reads replies** over IMAP every 3 minutes and **WhatsApp** messages through the Meta webhook.
@@ -20,7 +20,8 @@ Finds freelance leads, emails them, chats with anyone who replies, and hands the
 | Server | Rs 0 on Oracle Cloud Always Free (or about Rs 450-650 on Hetzner) |
 | Sending domain | about Rs 85 |
 | 2 Google Workspace inboxes | about Rs 390 |
-| Claude Haiku 5.5 | about Rs 100-250 for ~1,000 leads and ~50 conversations |
+| Gemini free tier (searches, scoring, first emails) | Rs 0, with a daily limit |
+| Claude Haiku 5.5 (replies only) | under Rs 100 for ~50 conversations |
 | Serper, OpenStreetMap, Telegram, Cloudflare Tunnel, WhatsApp service replies | Rs 0 |
 | **Total** | **about Rs 600-750** |
 
@@ -32,13 +33,21 @@ Rough estimates; re-check prices before paying. `/status` in Telegram shows the 
 python -m venv .venv
 .venv/Scripts/activate            # Windows; on Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env              # fill in ANTHROPIC_API_KEY, MAILBOXES, TELEGRAM_*
+cp .env.example .env              # fill in GEMINI_API_KEY, SERPER_API_KEY, ADMIN_TOKEN; the rest later
 cp facts.example.yaml facts.yaml  # your services, portfolio and rules
 pytest -q
 uvicorn app.main:app --port 8000 --workers 1
 ```
 
 Run **one** process only: the scheduler lives inside it.
+
+## Which AI does what
+
+`BULK_PROVIDER` (searches, scoring, first emails) is `gemini` and `CHAT_PROVIDER` (replies to people) is `claude`. Set either to the other name to change it.
+
+Google may use free tier content to improve its products and reviewers may read it, so replies stay on Claude, and email addresses and phone numbers are removed from anything sent to Gemini. Names in website text can still get through. Create the Gemini key in a project without billing, or calls are charged. When the free limit is reached, leads wait and work continues on a later run.
+
+Without a Claude key, anyone who replies is handed straight to you.
 
 ## Dashboard
 
@@ -104,6 +113,7 @@ app/
   activity.py      live state, activity log, API usage log
   dashboard.py     numbers for the dashboard page
   static/          the dashboard page
-  llm.py           Claude calls with typed output and cost log
+  llm.py           picks Gemini or Claude, typed output, cost log
+  gemini.py        Gemini calls: contact details removed, rate limit
   db.py            SQLite schema and helpers
 ```

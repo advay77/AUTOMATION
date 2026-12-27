@@ -117,7 +117,16 @@ def process_inbound(inbound_id: int) -> None:
     activity.doing("reply", f"Reading the message from {name} and thinking of a reply")
     try:
         turn = llm.parse(schema=ConversationTurn, system=brain_system(), user=history, workflow="conversation",
-                         model=s.chat_model, lead_id=lead_id, max_tokens=3000)
+                         lead_id=lead_id, max_tokens=3000)
+    except llm.LLMNotConfigured as exc:
+        # No AI to answer with: give the lead to the owner instead of leaving them waiting.
+        with db.connect() as conn:
+            conn.execute("UPDATE messages SET status = 'processed' WHERE id = ?", (inbound_id,))
+            conn.execute("UPDATE conversations SET mode = 'human' WHERE lead_id = ?", (lead_id,))
+            db.set_lead_state(conn, lead_id, db.HANDED_OFF)
+        activity.event("handoff", f"{name} replied and is yours to answer ({exc})", "warn")
+        notify.alert_owner(f"{name} replied, please answer", f"{exc}, so the AI cannot reply.\n\n{msg['body'][:1500]}")
+        return
     except llm.LLMError as exc:
         log.warning("brain failed for message %s: %s (will retry)", inbound_id, exc)
         return  # stays 'received'; retry_unprocessed picks it up

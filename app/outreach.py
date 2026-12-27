@@ -46,6 +46,9 @@ def run_scoring() -> int:
         try:
             result = llm.parse(schema=FitScore, system=system, user=_lead_brief(lead),
                                workflow="score", lead_id=lead["id"], max_tokens=2000)
+        except llm.LLMUnavailable as exc:
+            log.warning("scoring stopped: %s", exc)
+            break
         except llm.LLMError as exc:
             log.warning("score failed for lead %s: %s", lead["id"], exc)
             continue
@@ -103,6 +106,9 @@ def run_drafting() -> int:
         try:
             draft = llm.parse(schema=EmailDraft, system=system, user=user, workflow="draft",
                               lead_id=lead["id"], max_tokens=3000)
+        except llm.LLMUnavailable as exc:
+            log.warning("drafting stopped: %s", exc)
+            break
         except llm.LLMError as exc:
             log.warning("draft failed for lead %s: %s", lead["id"], exc)
             continue

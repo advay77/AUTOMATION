@@ -15,7 +15,11 @@ Order matters: start the slow steps (domain warmup, Meta verification) first.
 1. Message `@BotFather`, run `/newbot`, copy the token into `TELEGRAM_BOT_TOKEN`.
 2. Send any message to your new bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id` into `TELEGRAM_CHAT_ID`.
 
-## 3. Claude API key
+## 3. AI keys
+
+Gemini: create a key at https://aistudio.google.com/apikey in a project without billing and set `GEMINI_API_KEY`. This covers finding, scoring and drafting.
+
+Claude (needed once emails go out, for replies):
 
 Create a key in the Claude Console and set `ANTHROPIC_API_KEY`. Set a monthly spend limit there as a safety net.
 

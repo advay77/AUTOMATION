@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
-from app import activity, db, jobs, mailer
+from app import activity, db, jobs, llm, mailer
 from app.config import get_settings
 
 demo = False  # set by scripts/demo.py only, so the page can say the data is made up
@@ -19,6 +18,7 @@ WORKFLOWS = {
     "conversation": ("reply", "Replying to people"),
 }
 SERVICES = {
+    "gemini": "Gemini AI",
     "claude": "Claude AI",
     "serper": "Google search (Serper)",
     "openstreetmap": "OpenStreetMap",
@@ -118,15 +118,17 @@ def _apis(conn, day: str, month: str) -> list[dict]:
     rows = {r["service"]: dict(r) for r in conn.execute(
         """SELECT service, COUNT(*) calls, SUM(created_at >= ?) today, SUM(created_at >= ?) month,
                   SUM(ok = 0) failed, SUM(cost_inr) cost FROM api_calls GROUP BY service""", (day, month))}
-    llm = conn.execute("SELECT COUNT(*) calls, COALESCE(SUM(created_at >= ?), 0) today, "
-                       "COALESCE(SUM(cost_inr), 0) cost FROM llm_calls", (day,)).fetchone()
     empty = {"calls": 0, "today": 0, "month": 0, "failed": 0, "cost": 0}
-    claude = rows.get("claude", empty)  # api_calls only holds Claude's failures
-    rows["claude"] = {**empty, "calls": llm["calls"] + claude["calls"], "today": llm["today"] + claude["today"],
-                      "failed": claude["failed"], "cost": llm["cost"]}
+    for ai, match in (("gemini", "LIKE"), ("claude", "NOT LIKE")):
+        good = conn.execute(f"SELECT COUNT(*) calls, COALESCE(SUM(created_at >= ?), 0) today, "
+                            f"COALESCE(SUM(cost_inr), 0) cost FROM llm_calls WHERE model {match} 'gemini%'",
+                            (day,)).fetchone()
+        bad = rows.get(ai, empty)  # api_calls only holds the failed AI calls
+        rows[ai] = {**empty, "calls": good["calls"] + bad["calls"], "today": good["today"] + bad["today"],
+                    "failed": bad["failed"], "cost": good["cost"]}
     boxes = len(s.mailbox_list())
     ready = {
-        "claude": bool(s.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY")),
+        "gemini": llm.configured("gemini"), "claude": llm.configured("claude"),
         "serper": bool(s.serper_api_key), "openstreetmap": bool(s.osm_enabled and s.osm_area_list()),
         "websites": True, "hunter": bool(s.hunter_api_key), "email": boxes > 0,
         "telegram": bool(s.telegram_bot_token and s.telegram_chat_id),
@@ -138,6 +140,12 @@ def _apis(conn, day: str, month: str) -> list[dict]:
         free = ""
         if key == "serper":
             free = f"{max(s.serper_free_queries - (r['calls'] - r['failed']), 0):,} free searches left"
+        elif key in ("gemini", "claude") and ready[key]:
+            jobs_done = [n for n, p in (("searches, scoring, emails", s.bulk_provider), ("replies", s.chat_provider))
+                         if p == key]
+            free = f"Does {' and '.join(jobs_done)}" if jobs_done else "Connected, not used"
+            if key == "gemini" and not (s.gemini_price_in_per_mtok or s.gemini_price_out_per_mtok):
+                free += ". Free tier"
         out.append({"name": name, "ready": demo or ready[key], "calls": r["calls"], "today": r["today"],
                     "failed": r["failed"], "cost": r["cost"], "note": free})
     return out
@@ -210,7 +218,9 @@ def snapshot() -> dict:
         return {
             "now": _utc(now), "timezone": get_settings().timezone, "demo": demo,
             "scheduler": demo or bool(runs), "paused": db.get_setting(conn, "paused") == "1",
-            "mode": db.get_setting(conn, "approval_mode"), "model": get_settings().bulk_model,
+            "mode": db.get_setting(conn, "approval_mode"),
+            "ai_missing": "" if demo or llm.configured(get_settings().bulk_provider)
+                          else get_settings().bulk_provider.capitalize(),
             "running": activity.running(),
             "steps": _steps(conn, now, day, month),
             "cost": _cost(conn, now, day, month),
