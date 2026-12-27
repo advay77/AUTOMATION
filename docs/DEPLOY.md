@@ -38,9 +38,9 @@ sudo usermod -aG docker $USER && newgrp docker
 
 ```bash
 git clone <your repo url> ai-outreach && cd ai-outreach
-cp .env.example .env && nano .env
+cp .env.example .env && chmod 600 .env && nano .env
 cp facts.example.yaml facts.yaml && nano facts.yaml
-mkdir -p data
+mkdir -p data && sudo chown 10001 data   # the app runs as user 10001, not root
 docker compose up -d --build
 docker compose logs -f app
 ```
@@ -89,7 +89,7 @@ Set `ADMIN_TOKEN` in `.env` (`openssl rand -hex 32` makes a good one). The app o
 ssh -L 8000:127.0.0.1:8000 ubuntu@<server-ip>
 ```
 
-Then open http://127.0.0.1:8000. If you set up the Cloudflare Tunnel for WhatsApp, the dashboard is also at `https://hooks.your-domain.com`, protected only by this password, so keep it long and private.
+Then open http://127.0.0.1:8000. If you set up the Cloudflare Tunnel for WhatsApp, the dashboard is also at `https://hooks.your-domain.com`, protected by this password, so keep it long and private. Ten wrong passwords block an address for 15 minutes. For a second lock, add a Cloudflare Access policy (free) that allows only your email on that hostname, with a bypass for `/webhooks/whatsapp`.
 
 ## Admin API
 

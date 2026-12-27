@@ -600,6 +600,7 @@ class Denied extends Error {}
 async function get(path) {
   const res = await fetch(path, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
   if (res.status === 401) throw new Denied("That password is not right.");
+  if (res.status === 429) throw new Denied("Too many wrong passwords. Try again in 15 minutes.");
   if (res.status === 404 && path === "api/dashboard") throw new Denied("No password is set. Add ADMIN_TOKEN to your .env file and restart the app.");
   if (!res.ok) throw new Error("error " + res.status);
   return res.json();

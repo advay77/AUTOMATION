@@ -6,8 +6,11 @@ Hunter (50 free credits a month) is used only when that finds nothing and a key 
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
+import socket
+import time
 from urllib.parse import urljoin
 
 import httpx
@@ -24,21 +27,60 @@ EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 CONTACT_PATHS = ("/contact", "/contact-us", "/about")
 BAD_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 MAX_BYTES = 600_000
+MAX_REDIRECTS = 5
+MAX_SECONDS = 25
 USER_AGENT = "Mozilla/5.0 (compatible; lead-finder/1.0)"
+
+
+def _is_public(ip: str) -> bool:
+    address = ipaddress.ip_address(ip.split("%", 1)[0])
+    return address.is_global and not address.is_multicast
+
+
+def _public_url(url: httpx.URL) -> bool:
+    """Website addresses come from search results and redirects, so they are untrusted. Refuse any
+    that point at this server, its private network or the cloud metadata service."""
+    if url.scheme not in ("http", "https") or not url.host:
+        return False
+    found = socket.getaddrinfo(url.host, url.port or (443 if url.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    return bool(found) and all(_is_public(f[4][0]) for f in found)
+
+
+def _read_page(url: str) -> str | None:
+    deadline = time.monotonic() + MAX_SECONDS
+    target = httpx.URL(url)
+    with httpx.Client(timeout=12, headers={"User-Agent": USER_AGENT}, trust_env=False) as http:
+        for _ in range(MAX_REDIRECTS + 1):
+            if not _public_url(target):
+                log.warning("website skipped, not a public address: %s", target.host)
+                return None
+            with http.stream("GET", target) as resp:
+                # The name could resolve differently the second time, so check what we really reached.
+                stream = resp.extensions.get("network_stream")
+                peer = stream.get_extra_info("server_addr") if stream else None
+                if not peer or not _is_public(peer[0]):
+                    return None
+                if resp.has_redirect_location:
+                    target = resp.url.join(resp.headers["location"])
+                    continue
+                if resp.status_code != 200 or "html" not in resp.headers.get("content-type", ""):
+                    return None
+                body = b""
+                for chunk in resp.iter_bytes(65536):
+                    body += chunk
+                    if len(body) >= MAX_BYTES or time.monotonic() > deadline:
+                        break
+                return body[:MAX_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+    return None
 
 
 def fetch(url: str) -> str | None:
     try:
-        with httpx.Client(follow_redirects=True, timeout=12, headers={"User-Agent": USER_AGENT}) as http:
-            resp = http.get(url)
-        ok = resp.status_code == 200 and "html" in resp.headers.get("content-type", "")
-        activity.api_call("websites", "page", ok=ok)
-        if not ok:
-            return None
-        return resp.text[:MAX_BYTES]
-    except httpx.HTTPError:
-        activity.api_call("websites", "page", ok=False)
-        return None
+        page = _read_page(url)
+    except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
+        page = None
+    activity.api_call("websites", "page", ok=page is not None)
+    return page
 
 
 def extract_emails(html: str) -> list[str]:
@@ -89,7 +131,7 @@ def hunter_lookup(domain: str) -> str | None:
         resp.raise_for_status()
         emails = resp.json().get("data", {}).get("emails", [])
     except (httpx.HTTPError, ValueError) as exc:
-        log.warning("hunter failed for %s: %s", domain, exc)
+        log.warning("hunter failed for %s: %s", domain, type(exc).__name__)  # the full error contains the key
         activity.api_call("hunter", "lookup", ok=False)
         return None
     activity.api_call("hunter", "lookup")

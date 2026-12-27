@@ -3,11 +3,16 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# constraints.txt holds the exact versions that were tested and checked for known vulnerabilities.
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 COPY app ./app
 COPY facts.example.yaml .
+
+# Not root: a bug in the app must not own the container.
+RUN useradd --uid 10001 --no-create-home app
+USER 10001
 
 EXPOSE 8000
 HEALTHCHECK --interval=60s --timeout=5s --retries=3 \
