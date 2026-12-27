@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
+from pathlib import Path
 
 from app import activity, db, jobs, llm, mailer
 from app.config import get_settings
@@ -35,6 +36,9 @@ COLD = "kind IN ('first','followup1','followup2')"
 # Everything that costs money, as one list: (created_at, what, cost_inr)
 SPEND = ("SELECT created_at, workflow AS what, cost_inr FROM llm_calls WHERE cost_inr > 0 "
          "UNION ALL SELECT created_at, service, cost_inr FROM api_calls WHERE cost_inr > 0")
+# Every successful AI call and Google search, the two things that have a credit limit
+USE = ("SELECT created_at, workflow AS what, cost_inr FROM llm_calls "
+       "UNION ALL SELECT created_at, service, cost_inr FROM api_calls WHERE service = 'serper' AND ok = 1")
 
 
 def _utc(moment: datetime) -> str:
@@ -45,36 +49,28 @@ def _spend_label(what: str) -> str:
     return WORKFLOWS[what][1] if what in WORKFLOWS else SERVICES.get(what, what)
 
 
+def _buckets(conn, starts: list[datetime], key) -> list[dict]:
+    """Cost and calls per bucket. `key` turns a UTC minute into the bucket it belongs to."""
+    parts: dict = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
+    for r in conn.execute(f"SELECT substr(created_at, 1, 16) m, what, SUM(cost_inr) c, COUNT(*) n FROM ({USE}) "
+                          "WHERE created_at >= ? GROUP BY m, what", (_utc(starts[0]),)):
+        cell = parts[key(datetime.fromisoformat(r["m"]).replace(tzinfo=timezone.utc))][_spend_label(r["what"])]
+        cell[0] += r["c"]
+        cell[1] += r["n"]
+    return [{"start": _utc(s), "cost": sum(v[0] for v in parts[key(s)].values()),
+             "calls": sum(v[1] for v in parts[key(s)].values()),
+             "parts": {k: {"cost": v[0], "calls": v[1]} for k, v in parts[key(s)].items()}} for s in starts]
+
+
 def _minute_buckets(conn, now: datetime) -> list[dict]:
     this_minute = now.astimezone(timezone.utc).replace(second=0, microsecond=0)
-    first = this_minute - timedelta(minutes=59)
-    parts: dict[str, dict] = defaultdict(dict)
-    for r in conn.execute(f"SELECT substr(created_at, 1, 16) m, what, SUM(cost_inr) c FROM ({SPEND}) "
-                          "WHERE created_at >= ? GROUP BY m, what", (_utc(first),)):
-        parts[r["m"]][_spend_label(r["what"])] = r["c"]
-    out = []
-    for i in range(60):
-        start = first + timedelta(minutes=i)
-        p = parts.get(start.isoformat()[:16], {})
-        out.append({"start": _utc(start), "cost": sum(p.values()), "parts": p})
-    return out
+    return _buckets(conn, [this_minute - timedelta(minutes=59 - i) for i in range(60)], lambda t: t)
 
 
 def _day_buckets(conn, now: datetime, days: int = 14) -> list[dict]:
-    first_day = now.date() - timedelta(days=days - 1)
-    since = datetime.combine(first_day, time.min, tzinfo=now.tzinfo)
-    parts: dict = defaultdict(lambda: defaultdict(float))
-    for r in conn.execute(f"SELECT substr(created_at, 1, 16) m, what, SUM(cost_inr) c FROM ({SPEND}) "
-                          "WHERE created_at >= ? GROUP BY m, what", (_utc(since),)):
-        local = datetime.fromisoformat(r["m"]).replace(tzinfo=timezone.utc).astimezone(now.tzinfo)
-        parts[local.date()][_spend_label(r["what"])] += r["c"]
-    out = []
-    for i in range(days):
-        day = first_day + timedelta(days=i)
-        p = dict(parts.get(day, {}))
-        out.append({"start": _utc(datetime.combine(day, time.min, tzinfo=now.tzinfo)), "cost": sum(p.values()),
-                    "parts": p})
-    return out
+    starts = [datetime.combine(now.date() - timedelta(days=days - 1 - i), time.min, tzinfo=now.tzinfo)
+              for i in range(days)]
+    return _buckets(conn, starts, lambda t: t.astimezone(now.tzinfo).date())
 
 
 def _cost(conn, now: datetime, day: str, month: str) -> dict:
@@ -202,6 +198,107 @@ def _steps(conn, now: datetime, day: str, month: str) -> list[dict]:
             for key, (name, unit, total, today, waiting, note) in data.items()]
 
 
+def _funnel(conn) -> list[dict]:
+    """How many businesses got at least this far."""
+    s = get_settings()
+
+    def n(sql: str, *params) -> int:
+        return conn.execute(sql, params).fetchone()[0]
+
+    msgs = "SELECT COUNT(DISTINCT lead_id) FROM messages WHERE "
+    return [
+        {"id": "find", "name": "Found", "count": n("SELECT COUNT(*) FROM leads"),
+         "waiting": n("SELECT COUNT(*) FROM leads WHERE state = 'new'"), "wait": "still to look up"},
+        {"id": "enrich", "name": "Email found",
+         "count": n("SELECT COUNT(DISTINCT lead_id) FROM contacts WHERE email IS NOT NULL"),
+         "waiting": n("SELECT COUNT(*) FROM leads WHERE state = 'enriched'"), "wait": "to score"},
+        {"id": "score", "name": "Good fit",
+         "count": n("SELECT COUNT(*) FROM leads WHERE fit_score >= ? AND state != 'rejected'", s.fit_threshold),
+         "waiting": n("SELECT COUNT(*) FROM leads WHERE state = 'qualified'"), "wait": "need an email written"},
+        {"id": "write", "name": "Email written", "count": n(msgs + "direction='out' AND kind='first'"),
+         "waiting": n("SELECT COUNT(*) FROM messages WHERE kind='first' AND status='pending_approval'"),
+         "wait": "need your OK"},
+        {"id": "send", "name": "Email sent",
+         "count": n(msgs + "direction='out' AND kind='first' AND status='sent'"),
+         "waiting": n("SELECT COUNT(*) FROM messages WHERE kind='first' AND status='queued'"), "wait": "ready to send"},
+        {"id": "reply", "name": "Replied", "count": n(msgs + "direction='in' AND kind='reply'"),
+         "waiting": 0, "wait": ""},
+        {"id": "handoff", "name": "Hot lead", "count": n("SELECT COUNT(*) FROM leads WHERE state = 'handed_off'"),
+         "waiting": 0, "wait": ""},
+    ]
+
+
+def _todo(conn) -> list[str]:
+    """What only the owner can do, most urgent first."""
+    if demo:
+        return []
+    s = get_settings()
+    out = []
+    if not llm.configured(s.bulk_provider):
+        out.append(f"Add your {s.bulk_provider.capitalize()} key, so businesses can be scored")
+    if not Path(s.facts_path).exists():
+        out.append("Add your details in facts.yaml, so emails can be written")
+    waiting = conn.execute("SELECT COUNT(*) FROM messages WHERE status = 'pending_approval'").fetchone()[0]
+    if waiting:
+        out.append(f"Approve {waiting} waiting {'email' if waiting == 1 else 'emails'} on Telegram")
+    if not (s.telegram_bot_token and s.telegram_chat_id):
+        out.append("Connect Telegram, so you can approve emails")
+    if not s.mailbox_list():
+        out.append("Add your email inboxes, so emails can be sent")
+    elif not llm.configured(s.chat_provider):
+        out.append(f"Add your {s.chat_provider.capitalize()} key, so replies can be answered")
+    return out
+
+
+def _usage(conn) -> dict:
+    s = get_settings()
+    tokens = {r["ai"]: dict(r) for r in conn.execute(
+        """SELECT CASE WHEN model LIKE 'gemini%' THEN 'gemini' ELSE 'claude' END ai, COUNT(*) calls,
+                  SUM(input_tokens) tokens_in, SUM(output_tokens) tokens_out, SUM(cost_inr) cost
+           FROM llm_calls GROUP BY ai""")}
+    empty = {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0}
+    searches = conn.execute("SELECT COUNT(*) FROM api_calls WHERE service='serper' AND ok = 1").fetchone()[0]
+    return {"gemini": tokens.get("gemini", empty), "claude": tokens.get("claude", empty),
+            "gemini_free": not (s.gemini_price_in_per_mtok or s.gemini_price_out_per_mtok),
+            "searches": searches, "searches_free": s.serper_free_queries}
+
+
+def leads() -> list[dict]:
+    with db.connect() as conn:
+        return [dict(r) for r in conn.execute(
+            """SELECT l.id, l.business_name name, l.domain, l.city, l.fit_score score, l.state,
+                      (SELECT email FROM contacts c WHERE c.lead_id = l.id AND email IS NOT NULL LIMIT 1) email
+               FROM leads l ORDER BY l.fit_score IS NULL, l.fit_score DESC, l.id DESC LIMIT 1000""")]
+
+
+def lead(lead_id: int) -> dict | None:
+    with db.connect() as conn:
+        row = conn.execute(
+            """SELECT id, business_name name, domain, website, phone, city, category, snippet, source, state,
+                      fit_score score, fit_reasons reasons, personal_hook hook, created_at FROM leads WHERE id = ?""",
+            (lead_id,)).fetchone()
+        if row is None:
+            return None
+        contact = conn.execute("SELECT email, email_source FROM contacts WHERE lead_id = ? AND email IS NOT NULL LIMIT 1",
+                               (lead_id,)).fetchone()
+        return {**dict(row), "email": contact["email"] if contact else None,
+                "messages": [dict(m) for m in conn.execute(
+                    "SELECT direction, channel, kind, subject, body, status, scheduled_for, "
+                    "COALESCE(sent_at, created_at) at FROM messages WHERE lead_id = ? ORDER BY id", (lead_id,))]}
+
+
+def conversations() -> list[dict]:
+    """Every business we wrote to or heard from, latest first, with its newest message."""
+    with db.connect() as conn:
+        return [dict(r) for r in conn.execute(
+            """SELECT l.id, l.business_name name, l.domain, l.state, m.direction, m.subject, m.body, m.status,
+                      COALESCE(m.sent_at, m.created_at) at
+               FROM leads l JOIN messages m ON m.id = (
+                   SELECT id FROM messages WHERE lead_id = l.id AND status NOT IN ('held', 'scheduled', 'cancelled')
+                   ORDER BY id DESC LIMIT 1)
+               ORDER BY at DESC, m.id DESC LIMIT 300""")]
+
+
 def snapshot() -> dict:
     now = mailer.local_now()
     day = mailer.local_day_start_utc(now)
@@ -224,14 +321,10 @@ def snapshot() -> dict:
             "running": activity.running(),
             "steps": _steps(conn, now, day, month),
             "cost": _cost(conn, now, day, month),
-            "work": _work(conn, day),
+            "work": _work(conn, day), "usage": _usage(conn), "funnel": _funnel(conn), "todo": _todo(conn),
             "apis": _apis(conn, day, month),
             "events": [dict(r) for r in conn.execute(
                 "SELECT step, text, level, created_at FROM events ORDER BY id DESC LIMIT 60")],
-            "leads": [dict(r) for r in conn.execute(
-                "SELECT l.business_name name, l.domain, l.city, l.fit_score score, l.state, l.updated_at, "
-                "(SELECT ROUND(SUM(c.cost_inr), 4) FROM llm_calls c WHERE c.lead_id = l.id) cost "
-                "FROM leads l ORDER BY l.updated_at DESC, l.id DESC LIMIT 25")],
             "schedule": [{"name": names[k], "next": runs.get(k), "last": last.get(k)} for k in names],
             "bounce": {"sent": sent, "bounced": bounced},
         }

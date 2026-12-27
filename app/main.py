@@ -54,6 +54,27 @@ def dashboard_data(authorization: str | None = Header(default=None)) -> dict:
     return dashboard.snapshot()
 
 
+@app.get("/api/leads")
+def dashboard_leads(authorization: str | None = Header(default=None)) -> list[dict]:
+    _check_admin(authorization)
+    return dashboard.leads()
+
+
+@app.get("/api/leads/{lead_id}")
+def dashboard_lead(lead_id: int, authorization: str | None = Header(default=None)) -> dict:
+    _check_admin(authorization)
+    found = dashboard.lead(lead_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="no such business")
+    return found
+
+
+@app.get("/api/messages")
+def dashboard_messages(authorization: str | None = Header(default=None)) -> list[dict]:
+    _check_admin(authorization)
+    return dashboard.conversations()
+
+
 # ---------- WhatsApp ----------
 
 @app.get("/webhooks/whatsapp", response_class=PlainTextResponse)

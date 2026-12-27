@@ -106,3 +106,34 @@ def test_recording_failure_does_not_break_a_job(monkeypatch):
     monkeypatch.setattr(db, "connect", locked)
     activity.event("find", "x")
     activity.api_call("serper", "search")
+
+
+def test_business_list_and_details(client):
+    with db.connect() as conn:
+        lead_id = db.insert_lead(conn, source="serper", domain="cafe.in", business_name="Cafe", email="a@cafe.in")
+        conn.execute("UPDATE leads SET fit_score = 80, fit_reasons = 'old site', state = 'qualified'")
+        conn.execute("INSERT INTO messages(lead_id, channel, direction, kind, subject, body, status, created_at) "
+                     "VALUES (?, 'email', 'out', 'first', 'Hi', 'Hello', 'pending_approval', ?)", (lead_id, db.now_iso()))
+    auth = {"Authorization": "Bearer secret"}
+    for path in ("/api/leads", f"/api/leads/{lead_id}", "/api/messages"):
+        assert client.get(path).status_code == 401
+    assert client.get("/api/leads", headers=auth).json()[0]["email"] == "a@cafe.in"
+    detail = client.get(f"/api/leads/{lead_id}", headers=auth).json()
+    assert detail["reasons"] == "old site" and detail["messages"][0]["body"] == "Hello"
+    assert client.get("/api/leads/999", headers=auth).status_code == 404
+    assert client.get("/api/messages", headers=auth).json()[0]["status"] == "pending_approval"
+    counts = {f["id"]: f["count"] for f in client.get("/api/dashboard", headers=auth).json()["funnel"]}
+    assert counts == {"find": 1, "enrich": 1, "score": 1, "write": 1, "send": 0, "reply": 0, "handoff": 0}
+
+
+def test_usage_counts_tokens_and_searches():
+    activity.api_call("serper", "search")
+    activity.api_call("serper", "search", ok=False)
+    with db.connect() as conn:
+        db.log_llm_call(conn, workflow="score", model="gemini-3.5-flash-lite", input_tokens=900, output_tokens=100,
+                        cost_inr=0, lead_id=None)
+    snap = dashboard.snapshot()
+    assert snap["usage"]["searches"] == 1
+    assert (snap["usage"]["gemini"]["calls"], snap["usage"]["gemini"]["tokens_in"]) == (1, 900)
+    assert sum(m["calls"] for m in snap["cost"]["minutes"]) == 2
+    assert sum(d["calls"] for d in snap["cost"]["days"]) == 2

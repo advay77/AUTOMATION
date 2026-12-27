@@ -51,7 +51,7 @@ Without a Claude key, anyone who replies is handed straight to you.
 
 ## Dashboard
 
-Set `ADMIN_TOKEN` in `.env` to a long random value, start the app and open http://127.0.0.1:8000. The password is that value. One page shows what the AI is doing right now, all 8 steps, API cost per minute, per day and in total, every API's usage, the latest businesses and the timetable. It updates every 2 seconds and is read-only.
+Set `ADMIN_TOKEN` in `.env` to a long random value, start the app and open http://127.0.0.1:8000. The password is that value. It has five sections: Overview (what the AI is doing now, and how many businesses got how far), Businesses (pick one to see its contact details, score and why), Messages, Credits and cost, and System. It updates every few seconds and is read-only.
 
 To look at it without any keys, with made-up data that costs nothing and sends nothing:
 

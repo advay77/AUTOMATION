@@ -7,118 +7,153 @@
 <style>
 :root {
   color-scheme: light;
-  --page: #e9eef3; --panel: #ffffff; --ink: #16233b; --soft: #55627a; --line: #d6dee7;
+  --page: #e9eef3; --panel: #ffffff; --ink: #16233b; --soft: #55627a; --line: #dde4eb;
   --blue: #257de0; --blue-wash: #e3eefb; --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
   --grid: #e4e9ef; --base: #b9c4d0;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0e1622; --panel: #172232; --ink: #edf2f8; --soft: #9fadc0; --line: #2a384c;
+    --page: #0e1622; --panel: #172232; --ink: #edf2f8; --soft: #9fadc0; --line: #26344a;
     --blue: #338ced; --blue-wash: #1b3452; --grid: #26344a; --base: #43546b;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 [hidden] { display: none !important; }
-main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 40px; }
-h1 { font-size: 19px; font-weight: 650; margin: 0; }
-h2 { font-size: 16px; font-weight: 650; margin: 0; }
+main { max-width: 1180px; margin: 0 auto; padding: 0 24px 48px; }
+h1 { font-size: 18px; font-weight: 650; margin: 0; }
+h2 { font-size: 16px; font-weight: 650; margin: 0 0 14px; }
+p { margin: 0; }
 .soft { color: var(--soft); }
 button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-
-header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 16px; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--base); margin-right: 7px; flex: none; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--base); margin-right: 8px; flex: none; }
 .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
-header .end { margin-left: auto; }
-.banner { background: var(--blue-wash); padding: 9px 14px; border-radius: 6px; margin-bottom: 14px; }
 
-.top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: end; padding: 10px 0 26px; }
-#now-text { font-size: clamp(24px, 2.9vw, 36px); line-height: 1.18; font-weight: 600; letter-spacing: -.01em; margin: 4px 0 10px; overflow-wrap: anywhere; min-height: 2.36em; display: flex; align-items: end; }
-.progress { height: 6px; border-radius: 3px; background: var(--blue-wash); overflow: hidden; max-width: 460px; margin-bottom: 6px; }
-.progress i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
-.money { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 26px; margin: 0; }
-.money div { min-width: 0; }
-.money dt { color: var(--soft); font-size: 13.5px; }
-.money dd { margin: 0; font-size: 22px; font-weight: 600; white-space: nowrap; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 16px 0 0; }
+#status { font-size: 14px; }
+#logout { margin-left: auto; background: none; border: 0; padding: 4px 0; color: var(--soft); text-decoration: underline; font-size: 14px; }
+nav { display: flex; gap: 26px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--base); margin: 10px 0 26px; }
+nav a { color: var(--soft); text-decoration: none; padding: 9px 0; white-space: nowrap; border-bottom: 3px solid transparent; }
+nav a:hover { color: var(--ink); }
+nav a[aria-current] { color: var(--ink); font-weight: 650; border-color: var(--blue); }
+nav a:focus-visible { outline-offset: -2px; }
+.banner { background: var(--blue-wash); padding: 9px 14px; border-radius: 6px; margin-bottom: 18px; }
+.panel { background: var(--panel); border-radius: 10px; padding: 20px 22px; min-width: 0; }
 
-/* The line every business travels along */
-.flow { list-style: none; margin: 0 0 18px; padding: 20px 8px 18px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); background: var(--panel); border-radius: 10px; }
-.flow li { position: relative; padding: 0 9px; }
-.flow .rail { position: relative; height: 26px; margin-bottom: 8px; }
-.flow .rail::before { content: ""; position: absolute; top: 12px; left: 26px; right: -18px; height: 2px; background: var(--line); }
-.flow li:last-child .rail::before { display: none; }
-.flow .stop { position: absolute; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--base); background: var(--panel); font-size: 13px; font-weight: 650; display: grid; place-items: center; color: var(--soft); }
-.flow .live .stop { background: var(--blue); border-color: var(--blue); color: #fff; animation: pulse 1.6s ease-out infinite; }
-@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 55%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
-.flow h3 { font-size: 14.5px; font-weight: 650; margin: 0; line-height: 1.25; min-height: 2.5em; }
-.flow .count { font-size: 25px; font-weight: 600; line-height: 1.15; }
-.flow p { margin: 0; font-size: 13.5px; color: var(--soft); line-height: 1.4; }
-.flow .wait { color: var(--ink); font-weight: 600; }
-.flow .when { margin-top: 6px; }
-.flow .live .when { color: var(--ink); font-weight: 600; }
+/* Overview */
+.now { margin-bottom: 26px; }
+#now-text { font-size: clamp(23px, 2.7vw, 32px); line-height: 1.22; font-weight: 600; letter-spacing: -.01em; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.bar { height: 6px; border-radius: 3px; background: var(--blue-wash); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+#progress { max-width: 420px; margin-bottom: 6px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+#funnel { list-style: none; margin: 0; padding: 0; }
+#funnel li { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; padding: 7px 0; }
+#funnel .track { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#funnel .fill { height: 24px; background: var(--blue); border-radius: 0 4px 4px 0; transition: width .5s; flex: none; }
+#funnel b { font-size: 17px; font-weight: 650; }
+#funnel .hint { color: var(--soft); font-size: 13.5px; }
+#funnel .live { font-weight: 650; }
+.stack { display: grid; gap: 20px; }
+#todo { list-style: none; margin: 0; padding: 0; }
+#todo li { display: flex; gap: 10px; padding: 7px 0; align-items: baseline; }
+#todo li + li { border-top: 1px solid var(--line); }
+#todo .dot { margin: 0; }
+.figures { display: flex; flex-wrap: wrap; gap: 18px 44px; margin: 0; }
+.figures dt { color: var(--soft); font-size: 14px; }
+.figures dd { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.25; }
 
-.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: start; }
-section { background: var(--panel); border-radius: 10px; padding: 16px 18px; min-width: 0; }
-.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
-.w7 { grid-column: span 7; } .w5 { grid-column: span 5; }
-.w12 { grid-column: span 12; }
+/* Businesses and messages: list on the left, details on the right */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+.mix { display: flex; gap: 2px; height: 28px; margin-bottom: 14px; }
+.mix i { border-radius: 4px; min-width: 4px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; align-items: center; }
+.chip { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 5px 14px 5px 11px; font-size: 14px; }
+.chip[aria-pressed=true] { background: var(--blue-wash); border-color: var(--blue); font-weight: 600; }
+.chip .dot { border-radius: 3px; }
+.tools input { margin-left: auto; padding: 6px 12px; border: 1px solid var(--base); border-radius: 6px; background: var(--panel); min-width: 200px; }
+.list { list-style: none; margin: 0; padding: 6px; max-height: 620px; overflow: auto; }
+.list button { width: 100%; text-align: left; border: 0; background: none; border-radius: 6px; padding: 9px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+.list button:hover { background: var(--page); }
+.list button[aria-current] { background: var(--blue-wash); }
+.list strong, .list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.list small { color: var(--soft); font-size: 13.5px; font-weight: 400; }
+.score { width: 78px; display: grid; grid-template-columns: 1fr 24px; gap: 8px; align-items: center; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.empty { padding: 26px 20px; color: var(--soft); }
+.detail { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; }
+.detail h2 { font-size: 20px; line-height: 1.3; margin-bottom: 2px; overflow-wrap: anywhere; }
+.detail h3 { font-size: 15px; margin: 22px 0 6px; }
+.detail ul { margin: 0; padding-left: 20px; }
+.detail li { margin-bottom: 4px; }
+.big { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; }
+.big b { font-size: 34px; font-weight: 600; line-height: 1; }
+.big .bar { flex: 1; height: 10px; border-radius: 5px; }
+.facts { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 5px 12px; margin: 16px 0 0; }
+.facts dt { color: var(--soft); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+a { color: var(--blue); }
+.msg { border-radius: 8px; padding: 11px 14px; margin-top: 10px; background: var(--page); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.us { background: var(--blue-wash); }
+.msg b, .msg small { display: block; } .msg small { color: var(--soft); font-size: 13px; }
+
+/* Cost */
+.credits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 20px; }
+.credits h2 { margin-bottom: 8px; }
+.credits .amount { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.credits .bar { margin: 10px 0 6px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.head h2 { margin: 0; }
+.switches { display: flex; flex-wrap: wrap; gap: 10px; }
 .switch { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.switch button { border: 0; background: none; padding: 5px 12px; cursor: pointer; font-size: 13.5px; }
+.switch button { border: 0; background: none; padding: 4px 12px; font-size: 14px; }
 .switch button[aria-pressed=true] { background: var(--blue-wash); font-weight: 600; }
 .switch button:focus-visible { outline-offset: -2px; }
-
 #chart { position: relative; }
-#chart svg { display: block; width: 100%; height: 210px; }
-#chart text { font-size: 12px; fill: var(--soft); }
+#chart svg { display: block; width: 100%; height: 220px; }
+#chart text { font-size: 12.5px; fill: var(--soft); }
 .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 7px 10px; border-radius: 6px; font-size: 13px; white-space: nowrap; z-index: 2; }
 .tip b { display: block; }
-
 .scroll { overflow: auto; }
-.tall { max-height: 380px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13px; position: sticky; top: 0; background: var(--panel); }
-th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13.5px; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
 tr:last-child td { border-bottom: 0; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-td small { display: block; color: var(--soft); font-size: 13px; }
-tfoot td { font-weight: 650; border-top: 1px solid var(--base); }
-details { margin-top: 8px; font-size: 13.5px; } summary { cursor: pointer; color: var(--soft); }
+details { margin-top: 10px; font-size: 14px; } summary { cursor: pointer; color: var(--soft); }
+.gap { margin-top: 20px; }
 
-#log { list-style: none; margin: 0; padding: 0; }
-#log li { display: grid; grid-template-columns: 74px 10px minmax(0, 1fr); gap: 9px; padding: 5px 0; font-size: 14px; }
-#log time { color: var(--soft); font-variant-numeric: tabular-nums; }
-#log .dot { width: 8px; height: 8px; margin: 6px 0 0; }
-#log span:last-child { overflow-wrap: anywhere; }
-.empty { color: var(--soft); padding: 14px 0; margin: 0; }
+/* System */
+#services { list-style: none; padding: 0; margin: 0; }
+#services li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; gap: 2px 11px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#services li:last-child { border: 0; }
+#services .dot { margin: 0; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow: auto; }
+.log li { display: grid; grid-template-columns: 70px 9px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 14.5px; }
+.log time { color: var(--soft); font-variant-numeric: tabular-nums; }
+.log .dot { margin: 7px 0 0; width: 8px; height: 8px; }
 
 #login { max-width: 380px; margin: 14vh auto 0; background: var(--panel); border-radius: 10px; padding: 26px; }
 #login label { display: block; margin: 16px 0 5px; }
 #login input { width: 100%; padding: 9px 11px; border: 1px solid var(--base); border-radius: 6px; background: var(--page); }
-#login button { margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: #1b64be; color: #fff; font-weight: 600; cursor: pointer; }
-#login-error { margin: 12px 0 0; }
-.link { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; cursor: pointer; }
+#login button { margin: 14px 0 12px; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: #1b64be; color: #fff; font-weight: 600; }
 
-@media (max-width: 980px) {
-  .top { grid-template-columns: 1fr; gap: 20px; }
-  .w7, .w5 { grid-column: span 12; }
-  .flow { grid-template-columns: 1fr; padding: 16px; }
-  .flow li { padding: 0 0 18px 42px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
-  .flow li:last-child { padding-bottom: 0; }
-  .flow .rail { position: absolute; left: 0; top: 0; bottom: 0; height: auto; width: 26px; margin: 0; }
-  .flow .rail::before { top: 26px; bottom: 0; left: 12px; right: auto; width: 2px; height: auto; }
-  .flow h3 { min-height: 0; padding-top: 3px; }
-  .flow .count { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
-  .flow p { grid-column: 1; }
-  #now-text { min-height: 0; }
+@media (max-width: 860px) {
+  .split, .pair, .credits { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: static; max-height: none; scroll-margin-top: 10px; }
+  .list { max-height: 400px; }
+  .tools input { margin-left: 0; flex: 1 1 100%; }
 }
 @media (max-width: 560px) {
-  main { padding: 14px 14px 30px; }
-  .money { grid-template-columns: repeat(2, 1fr); }
-  header .end { margin-left: 0; }
+  main { padding: 0 14px 32px; }
+  nav { gap: 20px; }
+  .panel { padding: 16px; } .list.panel { padding: 6px; }
+  #funnel li { grid-template-columns: 1fr; gap: 3px; }
 }
-@media (prefers-reduced-motion: reduce) { .flow .live .stop { animation: none; } .progress i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #funnel .fill { transition: none; } }
 </style>
 </head>
 <body>
@@ -135,74 +170,85 @@ details { margin-top: 8px; font-size: 13.5px; } summary { cursor: pointer; color
   <header>
     <h1>AI outreach</h1>
     <span id="status"></span>
-    <span id="mode" class="soft"></span>
-    <span class="end soft" id="updated"></span>
-    <button class="link" id="logout" type="button">Log out</button>
+    <button id="logout" type="button">Log out</button>
   </header>
+  <nav aria-label="Sections">
+    <a href="#overview">Overview</a><a href="#businesses">Businesses</a><a href="#messages">Messages</a><a href="#cost">Credits and cost</a><a href="#system">System</a>
+  </nav>
   <div class="banner" id="demo" hidden>Demo data. These businesses and costs are made up, and nothing is really sent.</div>
   <div class="banner" id="offline" role="alert" hidden></div>
 
-  <div class="top">
-    <div>
-      <div class="soft" id="now-label">Right now</div>
-      <div id="now-text"></div>
-      <div class="progress" id="progress" hidden><i></i></div>
-      <div class="soft" id="now-sub"></div>
+  <div data-tab="overview" hidden>
+    <div class="now">
+      <p class="soft" id="now-label"></p>
+      <p id="now-text"></p>
+      <div class="bar" id="progress" hidden><i></i></div>
+      <p class="soft" id="now-sub"></p>
     </div>
-    <dl class="money" id="money"></dl>
+    <div class="split">
+      <section class="panel"><h2>From found to client</h2><ol id="funnel"></ol></section>
+      <div class="stack">
+        <section class="panel"><h2>Needs you</h2><ul id="todo"></ul></section>
+        <section class="panel"><h2>API cost</h2><dl class="figures" id="money"></dl></section>
+      </div>
+    </div>
   </div>
 
-  <ol class="flow" id="flow"></ol>
+  <div data-tab="businesses" hidden>
+    <div class="mix" id="mix" aria-hidden="true"></div>
+    <div class="tools"><div class="tools" id="chips" style="margin:0"></div><input id="search" type="search" placeholder="Search name or city" aria-label="Search name or city"></div>
+    <div class="pair">
+      <ul class="list panel" id="leads"></ul>
+      <section class="panel detail" id="lead" aria-live="polite"></section>
+    </div>
+  </div>
 
-  <div class="grid">
-    <section class="w7">
-      <div class="head">
-        <h2 id="chart-title"></h2>
-        <div class="switch" id="range">
-          <button type="button" data-range="minutes" aria-pressed="true">Last 60 minutes</button>
-          <button type="button" data-range="days" aria-pressed="false">Last 14 days</button>
+  <div data-tab="messages" hidden>
+    <div class="pair">
+      <ul class="list panel" id="threads"></ul>
+      <section class="panel detail" id="thread" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <div data-tab="cost" hidden>
+    <div class="credits" id="credits"></div>
+    <section class="panel">
+      <div class="head"><h2 id="chart-title"></h2>
+        <div class="switches">
+          <div class="switch" id="measure"><button type="button" data-v="calls" aria-pressed="true">Calls</button><button type="button" data-v="cost" aria-pressed="false">Cost</button></div>
+          <div class="switch" id="range"><button type="button" data-v="minutes" aria-pressed="true">Last hour</button><button type="button" data-v="days" aria-pressed="false">14 days</button></div>
         </div>
       </div>
       <div id="chart"></div>
-      <details><summary>Show as a table</summary><div class="scroll tall"><table id="chart-table"></table></div></details>
+      <details><summary>Show as a table</summary><div class="scroll"><table id="chart-table"></table></div></details>
     </section>
-    <section class="w5">
-      <div class="head"><h2>What the AI money goes on</h2></div>
-      <div class="scroll"><table id="work"></table></div>
-    </section>
-    <section class="w5">
-      <div class="head"><h2>What just happened</h2></div>
-      <div class="scroll tall" tabindex="0" role="region" aria-label="What just happened"><ul id="log"></ul></div>
-    </section>
-    <section class="w7">
-      <div class="head"><h2>All APIs and their total cost</h2></div>
-      <div class="scroll"><table id="apis"></table></div>
-    </section>
-    <section class="w7">
-      <div class="head"><h2>Latest businesses</h2></div>
-      <div class="scroll tall" tabindex="0" role="region" aria-label="Latest businesses"><table id="leads"></table></div>
-    </section>
-    <section class="w5">
-      <div class="head"><h2>Timetable</h2></div>
-      <div class="scroll"><table id="schedule"></table></div>
-      <p class="soft" id="bounce" style="margin:12px 0 0"></p>
-    </section>
+    <section class="panel gap"><h2>What the AI worked on</h2><div class="scroll"><table id="work"></table></div></section>
+    <p class="soft gap">Cost comes from tokens and searches used, so the real bill can differ a little. Server, domain and inbox rent are not included.</p>
   </div>
-  <p class="soft">Costs are worked out from the tokens and searches used, so the real bill can differ a little. Server, domain and inbox rent are not included.</p>
+
+  <div data-tab="system" hidden>
+    <div class="pair">
+      <section class="panel"><h2>Connections</h2><ul id="services"></ul></section>
+      <section class="panel"><h2>Timetable</h2><div class="scroll"><table id="schedule"></table></div></section>
+    </div>
+    <section class="panel gap"><h2>Activity</h2><ul class="log" id="log" tabindex="0" aria-label="Activity"></ul></section>
+  </div>
 </main>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const KEY = "outreach-password";
-let token = "", data = null, skew = 0, range = "minutes", timer = 0;
+const KEY = "outreach-password", TABS = ["overview", "businesses", "messages", "cost", "system"];
+let token = "", data = null, skew = 0, timer = 0, tab = "overview";
+let range = "minutes", measure = "calls", group = "", leads = null, threads = null, openLead = 0, openThread = 0;
+const drawn = {};
 try { token = localStorage.getItem(KEY) || ""; } catch {}
 
-// Business names come from the web, so everything is set as text, never as HTML.
+// Business names and pages come from the web, so everything is set as text, never as HTML.
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) if (v !== undefined) n.setAttribute(k, v);
-  n.append(...kids.filter(k => k !== null && k !== undefined).map(k => k instanceof Node ? k : String(k)));
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== false) n.setAttribute(k, v);
+  n.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false).map(k => k instanceof Node ? k : String(k)));
   return n;
 }
 const svg = (tag, attrs, text) => {
@@ -211,199 +257,279 @@ const svg = (tag, attrs, text) => {
   if (text !== undefined) n.textContent = text;
   return n;
 };
+const meter = part => { const i = el("i"); i.style.width = Math.max(0, Math.min(100, part * 100)) + "%"; return el("div", { class: "bar", "aria-hidden": "true" }, i); };
 const num = n => Number(n || 0).toLocaleString("en-IN");
+const some = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 function rupees(n) {
   n = Number(n || 0);
   if (n === 0) return "₹0";
-  if (n < 0.000001) return "under ₹0.000001";
   const d = n < 0.0001 ? 6 : n < 0.01 ? 4 : n < 1 ? 3 : 2;
   return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 const zone = () => ({ timeZone: data.timezone });
-const clock = (iso, sec) => new Date(iso).toLocaleTimeString("en-IN", { ...zone(), hour: "numeric", minute: "2-digit", ...(sec ? { second: "2-digit" } : {}), hour12: true });
+const clock = iso => new Date(iso).toLocaleTimeString("en-IN", { ...zone(), hour: "numeric", minute: "2-digit", hour12: true });
 const dayName = iso => new Date(iso).toLocaleDateString("en-IN", { ...zone(), day: "numeric", month: "short" });
 const serverNow = () => Date.now() + skew;
 function span(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return s + " sec";
-  if (s < 3600) return Math.floor(s / 60) + " min" + (s < 600 && s % 60 ? " " + (s % 60) + " sec" : "");
+  if (s < 3600) return Math.floor(s / 60) + " min";
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
   return h + " hr" + (m ? " " + m + " min" : "");
 }
 const until = iso => { const ms = new Date(iso) - serverNow(); return ms <= 1000 ? "any moment" : "in " + span(ms); };
 
-const STATES = { new: "Just found", enriched: "Email found", dead: "No email", qualified: "Good fit", rejected: "Not a fit", drafted: "Waiting for your OK", ready: "Ready to send", contacted: "Emailed", no_response: "No reply", in_conversation: "Chatting", handed_off: "Hot lead", stopped: "Stopped" };
+const STATES = { new: "Email not looked up yet", enriched: "Waiting for a score", dead: "No email found", qualified: "Good fit, email not written yet", rejected: "Not a fit", drafted: "Email waiting for your OK", ready: "Email ready to send", contacted: "Email sent", no_response: "No reply", in_conversation: "Chatting", handed_off: "Hot lead, yours to answer", stopped: "Stopped" };
+const GROUPS = [
+  ["good", "Good fit", "--c1", ["qualified", "drafted", "ready", "contacted", "no_response", "in_conversation", "handed_off"]],
+  ["check", "To check", "--c2", ["new", "enriched"]],
+  ["drop", "Dropped", "--c3", ["rejected", "stopped"]],
+  ["none", "No email", "--c4", ["dead"]],
+];
+const MESSAGE = { pending_approval: "Waiting for your OK", queued: "Ready to send", sending: "Sending", sent: "Sent", held: "Follow-up, goes out if they stay silent", scheduled: "Follow-up planned", cancelled: "Cancelled", rejected: "You rejected this", received: "Received", processed: "Received", failed: "Could not be sent" };
+const nameOf = l => l.name || l.domain || "No name";
 
-function table(node, heads, rows, foot) {
-  const cell = (tag, v, i) => el(tag, { class: heads[i][1] }, ...(Array.isArray(v) ? v : [v]));
-  const tr = r => el("tr", {}, ...r.map((v, i) => cell("td", v, i)));
-  node.replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h, i) => { const c = cell("th", h[0], i); c.scope = "col"; return c; }))),
-    el("tbody", {}, ...rows.map(tr)), ...(foot ? [el("tfoot", {}, tr(foot))] : []));
+function table(node, heads, rows) {
+  const cell = (tag, v, i) => el(tag, { class: heads[i][1] }, v);
+  const tr = r => el("tr", {}, r.map((v, i) => cell("td", v, i)));
+  node.replaceChildren(el("thead", {}, el("tr", {}, heads.map((h, i) => { const c = cell("th", h[0], i); c.scope = "col"; return c; }))), el("tbody", {}, rows.map(tr)));
+}
+/** Redraw a part only when its data changed, so scrolling and focus are left alone. */
+function changed(key, value) {
+  const v = JSON.stringify(value);
+  if (drawn[key] === v) return false;
+  drawn[key] = v;
+  return true;
 }
 
+/* Overview */
 function drawNow() {
-  const live = data.running.filter(r => r.text);
-  const job = live[live.length - 1];
+  const live = data.running.filter(r => r.text), job = live[live.length - 1];
   const next = data.schedule.filter(s => s.next).sort((a, b) => a.next.localeCompare(b.next))[0];
   $("now-label").textContent = job ? "The AI is doing this right now" : "Right now";
-  $("now-text").textContent = job ? job.text : data.scheduler ? "Nothing to do. Waiting for the next job." : "The timetable is switched off, so nothing will run.";
+  $("now-text").textContent = job ? job.text : data.scheduler ? "Resting until the next job" : "The timetable is off, so nothing will run";
   $("progress").hidden = !(job && job.total);
   if (job && job.total) $("progress").firstElementChild.style.width = 100 * job.done / job.total + "%";
-  $("now-sub").textContent = job
-    ? (job.total ? `${job.done} of ${job.total}, ` : "") + span(serverNow() - new Date(job.since)) + " on this" + (live.length > 1 ? `, and ${live.length - 1} more at the same time` : "")
-    : next ? `Next: ${next.name.toLowerCase()}, ${until(next.next)}` : "";
+  $("now-sub").textContent = job ? (job.total ? `${job.done} of ${job.total}` : span(serverNow() - new Date(job.since))) : next ? `Next: ${next.name.toLowerCase()} ${until(next.next)}` : "";
+  document.querySelectorAll("[data-until]").forEach(n => { n.textContent = until(n.dataset.until); });
 }
-
-function drawTimes() {  // the parts that tick every second between updates
-  drawNow();
-  document.querySelectorAll("[data-until]").forEach(n => { n.textContent = (n.dataset.prefix || "") + until(n.dataset.until); });
-}
-
-function drawMoney() {
+function drawOverview() {
+  const live = new Set(data.steps.filter(s => s.live).map(s => s.id));
+  if (changed("funnel", [data.funnel, [...live]])) {
+    const max = Math.max(1, ...data.funnel.map(f => f.count));
+    $("funnel").replaceChildren(...data.funnel.map(f => {
+      const fill = el("span", { class: "fill" });
+      fill.style.width = `calc((100% - 210px) * ${f.count / max})`;
+      return el("li", {}, el("span", {}, f.name), el("div", { class: "track" }, fill, el("b", {}, num(f.count)),
+        live.has(f.id) ? el("span", { class: "hint live" }, "Working now") : f.waiting ? el("span", { class: "hint" }, `${num(f.waiting)} ${f.wait}`) : null));
+    }));
+  }
+  if (changed("todo", data.todo)) $("todo").replaceChildren(...(data.todo.length ? data.todo.map(t => el("li", {}, el("span", { class: "dot warn" }), el("span", {}, t))) : [el("li", {}, el("span", { class: "dot good" }), "Nothing, all set")]));
   const c = data.cost;
-  const items = [["This minute", c.this_minute], ["Average a minute today", c.per_minute_today], ["Last hour", c.last_hour],
-    ["Today", c.today], ["This month", c.month], ["Total so far", c.total]];
-  $("money").replaceChildren(...items.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, rupees(v)))));
+  $("money").replaceChildren(...[["Today", c.today], ["This month", c.month], ["Total", c.total]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, rupees(v)))));
 }
 
-function drawFlow() {
-  $("flow").replaceChildren(...data.steps.map((s, i) => {
-    const when = el("p", { class: "when" });
-    if (s.live) when.textContent = "Working now";
-    else if (s.id === "send" && data.paused) when.textContent = "Paused";
-    else if (s.next_run) { when.dataset.until = s.next_run; when.dataset.prefix = "Next "; }
-    return el("li", s.live ? { class: "live" } : {},
-      el("div", { class: "rail", "aria-hidden": "true" }, el("span", { class: "stop" }, i + 1)),
-      el("h3", {}, s.name), el("div", { class: "count" }, num(s.total)), el("p", {}, s.unit),
-      el("p", {}, `${num(s.today)} today`),
-      s.waiting ? el("p", { class: "wait" }, `${num(s.waiting)} waiting`) : null,
-      s.note ? el("p", {}, s.note) : null, when);
-  }));
+/* Businesses */
+const groupOf = l => GROUPS.find(g => g[3].includes(l.state)) || GROUPS[1];
+function drawLeads() {
+  if (!leads) return;
+  if (changed("mix", [leads.map(l => l.state), group])) {
+    const counts = GROUPS.map(g => leads.filter(l => groupOf(l) === g).length);
+    $("mix").hidden = !leads.length;
+    $("mix").replaceChildren(...GROUPS.map((g, i) => { if (!counts[i]) return ""; const n = el("i"); n.style.cssText = `flex:${counts[i]};background:var(${g[2]});opacity:${group && group !== g[0] ? .3 : 1}`; return n; }));
+    const chip = (key, label, n, color) => { const d = color && el("span", { class: "dot" }); if (d) d.style.background = `var(${color})`; return el("button", { type: "button", class: "chip", "data-group": key, "aria-pressed": String(group === key) }, d, `${label} ${num(n)}`); };
+    const focus = document.activeElement?.dataset?.group;
+    $("chips").replaceChildren(chip("", "All", leads.length), ...GROUPS.map((g, i) => chip(g[0], g[1], counts[i], g[2])));
+    if (focus !== undefined) $("chips").querySelector(`[data-group="${focus}"]`)?.focus();
+  }
+  const q = $("search").value.trim().toLowerCase();
+  const show = leads.filter(l => (!group || groupOf(l)[0] === group) && (!q || [l.name, l.domain, l.city].join(" ").toLowerCase().includes(q)));
+  if (!show.some(l => l.id === openLead)) { openLead = show[0]?.id || 0; loadLead().catch(failed); }
+  if (changed("leads", [show, openLead])) list($("leads"), show, openLead, leads.length ? "No business matches this." : "No businesses yet. The search runs every morning at 7.",
+    l => [el("strong", {}, nameOf(l)), l.score === null ? el("span") : el("span", { class: "score", "aria-label": `Fit score ${l.score}` }, meter(l.score / 100), l.score), el("small", {}, [l.city, l.email || STATES[l.state]].filter(Boolean).join(", "))]);
+}
+function list(node, rows, open, empty, row) {
+  const top = node.scrollTop, focus = node.contains(document.activeElement) && document.activeElement.dataset.id;
+  node.replaceChildren(...(rows.length ? rows.map(r => el("li", {}, el("button", { type: "button", "data-id": r.id, "aria-current": r.id === open && "true" }, row(r)))) : [el("li", { class: "empty" }, empty)]));
+  node.scrollTop = top;
+  if (focus) node.querySelector(`[data-id="${focus}"]`)?.focus({ preventScroll: true });
+}
+const safeLink = url => { try { const u = new URL(url.includes("://") ? url : "https://" + url); return ["http:", "https:"].includes(u.protocol) ? u.href : null; } catch { return null; } };
+function bubble(m) {
+  return el("div", { class: "msg" + (m.direction === "out" ? " us" : "") }, el("small", {}, (m.direction === "out" ? MESSAGE[m.status] || m.status : "They wrote") + (m.status === "held" ? "" : `, ${dayName(m.scheduled_for || m.at)} ${clock(m.scheduled_for || m.at)}`)), m.subject ? el("b", {}, m.subject) : null, m.body);
+}
+function leadHead(l) { return [el("h2", {}, nameOf(l)), el("p", { class: "soft" }, STATES[l.state] || l.state)]; }
+async function loadLead() {
+  const id = openLead, box = $("lead");
+  if (!id) { drawn.lead = ""; box.replaceChildren(el("p", { class: "soft" }, "Pick a business to see its details.")); return; }
+  const l = await get("api/leads/" + id);
+  if (!l || id !== openLead || !changed("lead", l)) return;
+  const link = l.website && safeLink(l.website);
+  const rows = [["Email", l.email], ["Phone", l.phone], ["Website", link && el("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, l.domain || l.website)], ["City", l.city],
+    ["Found on", { osm: "OpenStreetMap", serper: "Google search" }[l.source] || l.source]].filter(r => r[1]);
+  box.replaceChildren(...leadHead(l),
+    ...(l.score === null ? [] : [el("div", { class: "big" }, el("b", {}, l.score), meter(l.score / 100)), el("p", { class: "soft" }, "Fit score out of 100")]),
+    el("dl", { class: "facts" }, rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
+    ...(l.reasons ? [el("h3", {}, "Why this score"), el("ul", {}, l.reasons.split("; ").map(r => el("li", {}, r)))] : l.snippet ? [el("h3", {}, "About"), el("p", {}, l.snippet)] : []),
+    ...(l.hook && l.score >= 1 ? [el("h3", {}, "What the email will mention"), el("p", {}, l.hook)] : []),
+    ...(l.messages.length ? [el("h3", {}, "Messages"), ...l.messages.map(bubble)] : []));
 }
 
-function niceMax(v) {
+/* Messages */
+function drawThreads() {
+  if (!threads) return;
+  if (!threads.some(t => t.id === openThread)) { openThread = threads[0]?.id || 0; loadThread().catch(failed); }
+  if (changed("threads", [threads, openThread])) list($("threads"), threads, openThread, "No emails written yet. Drafts, sent emails and replies will show up here.",
+    t => [el("strong", {}, nameOf(t)), el("small", {}, dayName(t.at)), el("small", {}, `${t.direction === "out" ? MESSAGE[t.status] || t.status : "They replied"}: ${t.subject || t.body}`)]);
+}
+async function loadThread() {
+  const id = openThread, box = $("thread");
+  if (!id) { drawn.thread = ""; box.replaceChildren(el("p", { class: "soft" }, data.todo[0] ? `First step: ${data.todo[0][0].toLowerCase()}${data.todo[0].slice(1)}.` : "Nothing to show yet.")); return; }
+  const l = await get("api/leads/" + id);
+  if (!l || id !== openThread || !changed("thread", l)) return;
+  box.replaceChildren(...leadHead(l), ...l.messages.map(bubble));
+}
+
+/* Credits and cost */
+function drawCost() {
+  const u = data.usage, tokens = a => a.tokens_in + a.tokens_out;
+  if (changed("credits", u)) {
+    const ai = (name, a, note) => el("section", { class: "panel" }, el("h2", {}, name), el("div", { class: "amount" }, some(tokens(a), "token", "tokens")), el("p", { class: "soft" }, `${some(a.calls, "call", "calls")}, ${rupees(a.cost)}`), el("p", { class: "soft" }, note));
+    $("credits").replaceChildren(
+      ai("Gemini AI", u.gemini, u.gemini_free ? "Counted as free tier" : "Paid"),
+      el("section", { class: "panel" }, el("h2", {}, "Google searches"), el("div", { class: "amount" }, `${num(u.searches)} of ${num(u.searches_free)}`), meter(u.searches / u.searches_free), el("p", { class: "soft" }, `${num(Math.max(0, u.searches_free - u.searches))} free searches left`)),
+      ai("Claude AI", u.claude, u.claude.calls ? "Paid from your Claude credits" : "Not used yet"));
+  }
+  if (!$("chart").matches(":hover")) drawChart();
+  if (changed("work", data.work)) table($("work"), [["Work"], ["Calls", "num"], ["Tokens", "num"], ["Cost", "num"]], data.work.map(r => [r.name, num(r.calls), num(r.tokens), rupees(r.total)]));
+}
+function niceMax(v, whole) {
   if (!v) return 1;
-  const p = 10 ** Math.floor(Math.log10(v));
-  return [1, 2, 4, 5, 10].map(m => m * p).find(m => m >= v * 0.9999);
+  const p = 10 ** Math.floor(Math.log10(v)), m = [1, 2, 4, 5, 10].map(k => k * p).find(k => k >= v * 0.9999);
+  return whole ? Math.max(2, m) : m;
 }
 function drawChart() {
-  const list = data.cost[range], minutes = range === "minutes", box = $("chart");
-  const label = b => minutes ? clock(b.start) : dayName(b.start);
-  $("chart-title").textContent = minutes ? "API cost every minute" : "API cost every day";
-  const w = Math.max(box.clientWidth, 260), h = 210, left = 58, bottom = 24, top = 10, plot = h - top - bottom;
-  const max = niceMax(Math.max(...list.map(b => b.cost))), slot = (w - left) / list.length, bar = Math.min(24, Math.max(2, slot - 2));
-  const s = svg("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${$("chart-title").textContent}. Total ${rupees(list.reduce((a, b) => a + b.cost, 0))}.` });
-  const any = list.some(b => b.cost);
+  const listed = data.cost[range], minutes = range === "minutes", calls = measure === "calls", box = $("chart");
+  if (!box.clientWidth) return;
+  const show = v => calls ? num(v) : rupees(v), label = b => minutes ? clock(b.start) : dayName(b.start);
+  $("chart-title").textContent = `${calls ? "AI calls and searches" : "API cost"} every ${minutes ? "minute" : "day"}`;
+  const w = Math.max(box.clientWidth, 260), h = 220, left = calls ? 36 : 58, bottom = 26, top = 10, plot = h - top - bottom;
+  const max = niceMax(Math.max(...listed.map(b => b[measure])), calls), slot = (w - left) / listed.length, bar = Math.min(24, Math.max(2, slot - 2));
+  const any = listed.some(b => b[measure]);
+  const s = svg("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${$("chart-title").textContent}. Total ${show(listed.reduce((a, b) => a + b[measure], 0))}.` });
   for (const f of [0, .5, 1]) {
-    const y = top + plot * (1 - f);
+    const y = top + plot * (1 - f), v = max * f;
     s.append(svg("line", { x1: left, x2: w, y1: y, y2: y, stroke: f ? "var(--grid)" : "var(--base)" }));
-    if (any || !f) s.append(svg("text", { x: left - 8, y: y + 4, "text-anchor": "end" }, "₹" + +(max * f).toPrecision(3)));
+    if ((any || !f) && !(calls && v % 1)) s.append(svg("text", { x: left - 8, y: y + 4, "text-anchor": "end" }, calls ? num(v) : "₹" + +v.toPrecision(3)));
   }
   const every = minutes ? (w < 520 ? 20 : 10) : (w < 520 ? 4 : 2);
-  list.forEach((b, i) => {
-    const x = left + i * slot, bh = b.cost ? Math.max(2, plot * b.cost / max) : 0, y = top + plot - bh, r = Math.min(4, bar / 2, bh);
-    const bx = x + (slot - bar) / 2;
+  listed.forEach((b, i) => {
+    const x = left + i * slot, bh = b[measure] ? Math.max(2, plot * b[measure] / max) : 0, y = top + plot - bh, r = Math.min(4, bar / 2, bh), bx = x + (slot - bar) / 2, last = i === listed.length - 1;
     if (bh) s.append(svg("path", { d: `M${bx},${y + bh}V${y + r}Q${bx},${y} ${bx + r},${y}H${bx + bar - r}Q${bx + bar},${y} ${bx + bar},${y + r}V${y + bh}Z`, fill: "var(--blue)" }));
-    const last = i === list.length - 1;
-    if (last || ((list.length - 1 - i) % every === 0 && i > 1)) s.append(svg("text", { x: last ? w : x + slot / 2, y: h - 6, "text-anchor": last ? "end" : "middle" }, last ? (minutes ? "Now" : "Today") : label(b)));
+    if (last || ((listed.length - 1 - i) % every === 0 && i > 1)) s.append(svg("text", { x: last ? w : x + slot / 2, y: h - 6, "text-anchor": last ? "end" : "middle" }, last ? (minutes ? "Now" : "Today") : label(b)));
     const hit = svg("rect", { x, y: 0, width: slot, height: h - bottom, fill: "transparent" });
-    hit.addEventListener("pointerenter", () => showTip(b, x + slot / 2, w, label(b)));
+    hit.addEventListener("pointerenter", () => {
+      box.querySelector(".tip")?.remove();
+      const tip = el("div", { class: "tip" }, el("b", {}, `${label(b)}: ${show(b[measure])}`), Object.entries(b.parts).filter(p => p[1][measure]).sort((p, q) => q[1][measure] - p[1][measure]).map(([k, v]) => el("div", {}, `${k} ${show(v[measure])}`)));
+      box.append(tip);
+      tip.style.top = "4px";
+      tip.style.left = Math.min(Math.max(x + slot / 2 - tip.offsetWidth / 2, 0), w - tip.offsetWidth) + "px";
+    });
     s.append(hit);
   });
-  if (!any) s.append(svg("text", { x: left + (w - left) / 2, y: h / 2, "text-anchor": "middle" }, minutes ? "No API cost in the last 60 minutes" : "No API cost yet"));
+  if (!any) s.append(svg("text", { x: left + (w - left) / 2, y: h / 2, "text-anchor": "middle" }, calls ? "Nothing used in this time" : "No cost in this time"));
   s.addEventListener("pointerleave", () => box.querySelector(".tip")?.remove());
   box.replaceChildren(s);
-  table($("chart-table"), [[minutes ? "Minute" : "Day"], ["Cost", "num"]], list.filter(b => b.cost).reverse().map(b => [label(b), rupees(b.cost)]));
-}
-function showTip(b, x, w, name) {
-  $("chart").querySelector(".tip")?.remove();
-  const parts = Object.entries(b.parts).sort((a, c) => c[1] - a[1]);
-  const tip = el("div", { class: "tip" }, el("b", {}, `${name}: ${rupees(b.cost)}`), ...parts.map(([k, v]) => el("div", {}, `${k} ${rupees(v)}`)));
-  $("chart").append(tip);
-  tip.style.top = "4px";
-  tip.style.left = Math.min(Math.max(x - tip.offsetWidth / 2, 0), w - tip.offsetWidth) + "px";
+  table($("chart-table"), [[minutes ? "Minute" : "Day"], [calls ? "Used" : "Cost", "num"]], listed.filter(b => b[measure]).reverse().map(b => [label(b), show(b[measure])]));
 }
 
-function drawTables() {
-  const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0), W = data.work, A = data.apis;
-  table($("work"), [["Work"], ["Times", "num"], ["Tokens", "num"], ["Today", "num"], ["Total", "num"]],
-    W.map(r => [r.name, num(r.calls), num(r.tokens), rupees(r.today), rupees(r.total)]),
-    ["All AI work", num(sum(W, "calls")), num(sum(W, "tokens")), rupees(sum(W, "today")), rupees(sum(W, "total"))]);
-  table($("apis"), [["API"], ["Calls today", "num"], ["All calls", "num"], ["Failed", "num"], ["Total cost", "num"]],
-    A.map(r => [[el("span", { class: "dot" + (r.ready ? " good" : "") }), r.name, el("small", {}, r.ready ? r.note || "Connected" : "Not set up yet")],
-      num(r.today), num(r.calls), num(r.failed), rupees(r.cost)]),
-    ["All APIs", num(sum(A, "today")), num(sum(A, "calls")), num(sum(A, "failed")), rupees(sum(A, "cost"))]);
-  if (data.leads.length) table($("leads"), [["Business"], ["Fit", "num"], ["Where it is now"], ["AI cost", "num"], ["Updated", "num"]],
-    data.leads.map(l => [[l.name || l.domain || "No name", el("small", {}, [l.domain, l.city].filter(Boolean).join(", "))],
-      l.score ?? "", STATES[l.state] || l.state, rupees(l.cost), dayName(l.updated_at) + ", " + clock(l.updated_at)]));
-  else $("leads").replaceChildren(el("tbody", {}, el("tr", {}, el("td", { class: "soft" }, "No businesses yet. The first search runs at 7 in the morning."))));
-  table($("schedule"), [["Job"], ["Next run", "num"], ["Last run", "num"]], data.schedule.map(s => [s.name,
-    s.next ? el("span", { "data-until": s.next }) : "Off", s.last ? clock(s.last.at) + (s.last.ok ? "" : ", failed") : "Not yet"]));
-  const b = data.bounce;
-  $("bounce").textContent = b.sent ? `${num(b.bounced)} of ${num(b.sent)} emails bounced in the last 7 days.` : "No emails sent in the last 7 days.";
-}
-
-function drawLog() {
-  $("log").replaceChildren(...(data.events.length ? data.events.map(e => el("li", {},
-    el("time", { datetime: e.created_at }, clock(e.created_at)), el("span", { class: "dot " + (e.level === "info" ? "" : e.level), role: "img", "aria-label": { good: "Good", warn: "Problem" }[e.level] || "Update" }),
-    el("span", {}, (e.level === "warn" ? "Problem: " : "") + e.text))) : [el("li", { class: "empty", style: "display:block" }, "Nothing yet. Every step will show up here.")]));
+/* System */
+function drawSystem() {
+  if (changed("services", data.apis)) $("services").replaceChildren(...data.apis.map(a => el("li", {}, el("span", { class: "dot" + (a.ready ? " good" : "") }), el("span", {}, a.name),
+    el("span", { class: "soft" }, !a.ready ? "Not set up" : a.calls ? some(a.calls, "call", "calls") + (a.failed ? `, ${num(a.failed)} failed` : "") : "Connected"))));
+  if (changed("schedule", data.schedule)) table($("schedule"), [["Job"], ["Last run", "num"], ["Next run", "num"]], data.schedule.map(s => [s.name, s.last ? clock(s.last.at) + (s.last.ok ? "" : ", failed") : "Not yet", s.next ? el("span", { "data-until": s.next }) : "Off"]));
+  if (changed("log", data.events)) $("log").replaceChildren(...(data.events.length ? data.events.map(e => el("li", {}, el("time", { datetime: e.created_at }, clock(e.created_at)), el("span", { class: "dot " + (e.level === "info" ? "" : e.level) }), el("span", {}, (e.level === "warn" ? "Problem: " : "") + e.text))) : [el("li", { class: "soft", style: "display:block" }, "Nothing yet.")]));
 }
 
 function draw() {
-  const [cls, text] = !data.scheduler ? ["bad", "Timetable off"] : data.ai_missing ? ["warn", `Running, but ${data.ai_missing} has no key yet`] : data.paused ? ["warn", "Running, email sending paused"] : ["good", "Running"];
+  const [cls, text] = !data.scheduler ? ["bad", "Timetable off"] : data.ai_missing ? ["warn", `${data.ai_missing} has no key yet`] : data.paused ? ["warn", "Running, emails paused"] : ["good", "Running"];
   $("status").replaceChildren(el("span", { class: "dot " + cls }), text);
-  $("mode").textContent = data.mode === "auto" ? "Safe replies go out on their own" : "You approve every email";
-  const pace = data.cost.month_pace;
-  $("updated").textContent = pace === null ? "" : `At this pace, about ${rupees(pace)} a month`;
   $("demo").hidden = !data.demo;
-  drawMoney(); drawFlow(); if (!$("chart").matches(":hover")) drawChart(); drawTables(); drawLog(); drawTimes();
+  ({ overview: drawOverview, businesses: drawLeads, messages: drawThreads, cost: drawCost, system: drawSystem })[tab]();
+  drawNow();
 }
 
+/* Loading */
+class Denied extends Error {}
+async function get(path) {
+  const res = await fetch(path, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (res.status === 401) throw new Denied("That password is not right.");
+  if (res.status === 404 && path === "api/dashboard") throw new Denied("No password is set. Add ADMIN_TOKEN to your .env file and restart the app.");
+  if (!res.ok) throw new Error("error " + res.status);
+  return res.json();
+}
 function showLogin(message) {
   clearTimeout(timer);
+  data = null;
   $("page").hidden = true; $("login").hidden = false;
   $("login-error").hidden = !message; $("login-error").textContent = message || "";
   $("password").focus();
 }
 async function load() {
   clearTimeout(timer);
-  let wait = 2000;
+  let wait = 2500;
   if (!document.hidden) {
     try {
-      const res = await fetch("api/dashboard", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-      if (res.status === 401) return showLogin("That password is not right.");
-      if (res.status === 404) return showLogin("No password is set. Add ADMIN_TOKEN to your .env file and restart the app.");
-      if (!res.ok) throw new Error("error " + res.status);
-      data = await res.json();
+      const fresh = await get("api/dashboard");
+      if (tab === "businesses") leads = await get("api/leads");
+      if (tab === "messages") threads = await get("api/messages");
+      data = fresh;
       skew = new Date(data.now) - Date.now();
       $("login").hidden = true; $("page").hidden = false; $("offline").hidden = true;
       draw();
+      if (tab === "businesses") await loadLead();
+      if (tab === "messages") await loadThread();
     } catch (err) {
+      if (err instanceof Denied) return showLogin(err.message);
       console.error(err);
       wait = 5000;
-      if (!data) { $("page").hidden = true; showLogin("The app is not answering. Check that it is running, then try again."); return; }
+      if (!data) return showLogin("The app is not answering. Check that it is running, then try again.");
       $("offline").hidden = false;
-      $("offline").textContent = `Lost connection to the app. These numbers are from ${clock(data.now, true)}. Trying again.`;
+      $("offline").textContent = `Lost connection to the app. These numbers are from ${clock(data.now)}. Trying again.`;
     }
   }
+  clearTimeout(timer);
   timer = setTimeout(load, wait);
 }
-$("login").addEventListener("submit", e => {
-  e.preventDefault();
-  token = $("password").value.trim();
-  try { localStorage.setItem(KEY, token); } catch {}
-  load();
+function openTab() {
+  tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  document.querySelectorAll("[data-tab]").forEach(n => { n.hidden = n.dataset.tab !== tab; });
+  document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (data) { draw(); load(); }
+}
+$("login").addEventListener("submit", e => { e.preventDefault(); token = $("password").value.trim(); try { localStorage.setItem(KEY, token); } catch {} load(); });
+$("logout").addEventListener("click", () => { token = ""; leads = threads = null; $("password").value = ""; try { localStorage.removeItem(KEY); } catch {} showLogin(); });
+$("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { group = b.dataset.group; drawLeads(); } });
+$("search").addEventListener("input", drawLeads);
+const pick = (node, box, set) => node.addEventListener("click", e => {
+  const b = e.target.closest("[data-id]"); if (!b) return;
+  set(+b.dataset.id);
+  if (matchMedia("(max-width: 860px)").matches) box.scrollIntoView({ block: "start" });
 });
-$("logout").addEventListener("click", () => { token = ""; data = null; $("password").value = ""; try { localStorage.removeItem(KEY); } catch {} showLogin(); });
-$("range").addEventListener("click", e => {
+const failed = () => {};  // the next refresh reports a lost connection
+pick($("leads"), $("lead"), id => { openLead = id; drawLeads(); loadLead().catch(failed); });
+pick($("threads"), $("thread"), id => { openThread = id; drawThreads(); loadThread().catch(failed); });
+for (const [id, set] of [["range", v => { range = v; }], ["measure", v => { measure = v; }]]) $(id).addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  range = b.dataset.range;
-  $("range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  set(b.dataset.v);
+  $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
   drawChart();
 });
-addEventListener("resize", () => data && drawChart());
+addEventListener("resize", () => data && tab === "cost" && drawChart());
+addEventListener("hashchange", openTab);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(); });
-setInterval(() => { if (data && !$("page").hidden && $("offline").hidden) drawTimes(); }, 1000);
+setInterval(() => { if (data && $("offline").hidden) drawNow(); }, 1000);
+openTab();
 if (token) load(); else showLogin();
 </script>
 </body>
