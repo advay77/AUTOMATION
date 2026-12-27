@@ -6,7 +6,7 @@ import logging
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from app import db, llm, mailer, notify, whatsapp
+from app import activity, db, llm, mailer, notify, whatsapp
 from app.config import get_settings
 from app.facts import get_facts
 from app.policy import Action, GateInput, GateRules, decide
@@ -61,6 +61,7 @@ def stop_lead(lead_id: int, *, reason: str) -> None:
         conn.execute("UPDATE conversations SET mode = 'stopped' WHERE lead_id = ?", (lead_id,))
         db.set_lead_state(conn, lead_id, db.STOPPED)
         name = conn.execute("SELECT business_name, domain FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    activity.event("reply", f"{name['business_name'] or name['domain']} will not be contacted again ({reason})")
     notify.tg_send(f"Stopped for good ({reason}): {name['business_name'] or name['domain']}")
 
 
@@ -86,6 +87,7 @@ def handle_inbound(*, lead_id: int, channel: str, text: str, provider_msg_id: st
                      (lead_id,))
         if wa_number:
             conn.execute("UPDATE contacts SET wa_number = ? WHERE lead_id = ? AND wa_number IS NULL", (wa_number, lead_id))
+    activity.event("reply", f"{lead['business_name'] or lead['domain']} replied on {channel}", "good")
     process_inbound(inbound_id)
 
 
@@ -98,17 +100,21 @@ def process_inbound(inbound_id: int) -> None:
         lead_id, channel = msg["lead_id"], msg["channel"]
         lead = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
         conv = db.get_or_create_conversation(conn, lead_id, channel)
-        if conv["mode"] != "ai" or lead["state"] in (db.HANDED_OFF, db.STOPPED):
+        name = lead["business_name"] or lead["domain"]
+        yours = conv["mode"] != "ai" or lead["state"] in (db.HANDED_OFF, db.STOPPED)
+        if yours:
             conn.execute("UPDATE messages SET status = 'processed' WHERE id = ?", (inbound_id,))
-            if lead["state"] != db.STOPPED:
-                notify.tg_send(f"New message from {lead['business_name'] or lead['domain']} (yours to answer, "
-                               f"{channel}):\n\n{msg['body'][:1500]}")
-            return
-        db.set_lead_state(conn, lead_id, db.IN_CONVERSATION)
-        history = transcript(conn, lead_id)
-        approval_mode = db.get_setting(conn, "approval_mode")
-        ai_replies = conv["ai_reply_count"]
+        else:
+            db.set_lead_state(conn, lead_id, db.IN_CONVERSATION)
+            history = transcript(conn, lead_id)
+            approval_mode = db.get_setting(conn, "approval_mode")
+            ai_replies = conv["ai_reply_count"]
+    if yours:
+        if lead["state"] != db.STOPPED:
+            notify.tg_send(f"New message from {name} (yours to answer, {channel}):\n\n{msg['body'][:1500]}")
+        return
 
+    activity.doing("reply", f"Reading the message from {name} and thinking of a reply")
     try:
         turn = llm.parse(schema=ConversationTurn, system=brain_system(), user=history, workflow="conversation",
                          model=s.chat_model, lead_id=lead_id, max_tokens=3000)
@@ -138,7 +144,6 @@ def process_inbound(inbound_id: int) -> None:
                      (turn.intent.value, turn.interest_score, inbound_id))
         conn.execute("UPDATE conversations SET interest_score = ? WHERE lead_id = ? AND channel = ?",
                      (turn.interest_score, lead_id, channel))
-        name = lead["business_name"] or lead["domain"]
 
     if decision.action == Action.STOP:
         stop_lead(lead_id, reason=turn.intent.value)
@@ -148,6 +153,7 @@ def process_inbound(inbound_id: int) -> None:
             conn.execute("UPDATE conversations SET mode = 'human' WHERE lead_id = ?", (lead_id,))
             db.set_lead_state(conn, lead_id, db.HANDED_OFF)
             contact = conn.execute("SELECT email, wa_number FROM contacts WHERE lead_id = ?", (lead_id,)).fetchone()
+        activity.event("handoff", f"{name} is a hot lead, handed to you ({decision.reason})", "good")
         suggestion = f"\n\nSuggested reply:\n{turn.reply}" if turn.reply.strip() else ""
         notify.alert_owner(
             f"Hot lead: {name} (score {turn.interest_score})",
@@ -171,6 +177,7 @@ def process_inbound(inbound_id: int) -> None:
             (lead_id, channel, reply_subject, turn.reply.strip(), status, db.now_iso()),
         )
         reply_id = cur.lastrowid
+    activity.event("reply", f"Wrote a reply to {name}, " + ("sending it" if status == "queued" else "waiting for your OK"))
     if status == "pending_approval":
         notify.request_approval(reply_id, title=f"Reply to {name} (score {turn.interest_score})",
                                 note=decision.reason if decision.reason != "manual mode" else "")
@@ -190,6 +197,9 @@ def run_reply_sends() -> int:
             contact = conn.execute("SELECT * FROM contacts WHERE lead_id = ?", (msg["lead_id"],)).fetchone()
             conv = conn.execute("SELECT * FROM conversations WHERE lead_id = ? AND channel = ?",
                                 (msg["lead_id"], msg["channel"])).fetchone()
+            lead = conn.execute("SELECT business_name, domain FROM leads WHERE id = ?", (msg["lead_id"],)).fetchone()
+        name = lead["business_name"] or lead["domain"]
+        activity.doing("reply", f"Sending a reply to {name} on {msg['channel']}")
         try:
             if msg["channel"] == "whatsapp":
                 if not (conv and whatsapp.window_open(conv["last_inbound_at"])):
@@ -201,6 +211,7 @@ def run_reply_sends() -> int:
             log.warning("reply %s failed: %s", msg["id"], exc)
             with db.connect() as conn:
                 conn.execute("UPDATE messages SET status = 'failed' WHERE id = ?", (msg["id"],))
+            activity.event("reply", f"The reply to {name} could not be sent", "warn")
             notify.tg_send(f"Reply #{msg['id']} could not be sent: {exc}. Answer this lead yourself.")
             continue
         with db.connect() as conn:
@@ -208,6 +219,7 @@ def run_reply_sends() -> int:
                          (db.now_iso(), provider_id, msg["id"]))
             conn.execute("UPDATE conversations SET ai_reply_count = ai_reply_count + 1 WHERE lead_id = ? AND channel = ?",
                          (msg["lead_id"], msg["channel"]))
+        activity.event("reply", f"Sent a reply to {name}", "good")
         sent += 1
     return sent
 
@@ -224,6 +236,11 @@ def retry_unprocessed(min_age_minutes: int = 5) -> int:
 
 
 def handle_whatsapp_message(item: dict) -> None:
+    with activity.track("whatsapp"):
+        _handle_whatsapp_message(item)
+
+
+def _handle_whatsapp_message(item: dict) -> None:
     """Match a WhatsApp sender to a lead (by number, else by the ref code in the wa.me text)."""
     number, text = item["from"], item["text"]
     with db.connect() as conn:

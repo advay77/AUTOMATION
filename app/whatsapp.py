@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
+from app import activity
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -64,5 +65,6 @@ def send_text(to: str, text: str) -> str:
         json={"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:4000]}},
         timeout=20,
     )
+    activity.api_call("whatsapp", "send", ok=resp.is_success)
     resp.raise_for_status()
     return resp.json()["messages"][0]["id"]

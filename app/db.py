@@ -117,6 +117,26 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     lead_id INTEGER,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_llm_created ON llm_calls(created_at);
+
+CREATE TABLE IF NOT EXISTS api_calls (
+    id INTEGER PRIMARY KEY,
+    service TEXT NOT NULL,
+    action TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    cost_inr REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_api_created ON api_calls(created_at);
+CREATE INDEX IF NOT EXISTS idx_api_service ON api_calls(service);
+
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    step TEXT NOT NULL,
+    text TEXT NOT NULL,
+    level TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # Lead states
@@ -144,10 +164,10 @@ def new_ref_code() -> str:
 
 
 @contextmanager
-def connect(path: str | None = None) -> Iterator[sqlite3.Connection]:
+def connect(path: str | None = None, timeout: float = 30) -> Iterator[sqlite3.Connection]:
     db_path = path or get_settings().db_path
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path, timeout=30)
+    conn = sqlite3.connect(db_path, timeout=timeout)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")

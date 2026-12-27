@@ -12,7 +12,7 @@ from typing import TypeVar
 import anthropic
 from pydantic import BaseModel
 
-from app import db
+from app import activity, db
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -29,14 +29,22 @@ class LLMError(RuntimeError):
 def client() -> anthropic.Anthropic:
     global _client
     if _client is None:
-        _client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY; retries 429/5xx twice by default
+        # Retries 429/5xx twice by default. None lets the SDK find its own credentials.
+        _client = anthropic.Anthropic(api_key=get_settings().anthropic_api_key or None)
     return _client
 
 
-def cost_inr(input_tokens: int, output_tokens: int) -> float:
+def cost_inr(input_tokens: int, output_tokens: int, *, chat: bool = False) -> float:
     s = get_settings()
-    usd = input_tokens / 1e6 * s.price_in_per_mtok + output_tokens / 1e6 * s.price_out_per_mtok
+    price_in, price_out = ((s.chat_price_in_per_mtok, s.chat_price_out_per_mtok) if chat
+                           else (s.price_in_per_mtok, s.price_out_per_mtok))
+    usd = input_tokens / 1e6 * price_in + output_tokens / 1e6 * price_out
     return round(usd * s.usd_to_inr, 4)
+
+
+def _record_failure(reason: str) -> None:
+    activity.api_call("claude", "message", ok=False)
+    activity.event("system", f"Claude call failed: {reason}", "warn")
 
 
 def parse(*, schema: type[T], system: str, user: str, workflow: str, model: str | None = None,
@@ -53,10 +61,13 @@ def parse(*, schema: type[T], system: str, user: str, workflow: str, model: str 
             output_config={"effort": s.llm_effort},
         )
     except anthropic.RateLimitError as exc:
+        _record_failure("rate limited")
         raise LLMError(f"rate limited: {exc}") from exc
     except anthropic.APIStatusError as exc:
+        _record_failure(f"error {exc.status_code}")
         raise LLMError(f"API error {exc.status_code}: {exc}") from exc
     except anthropic.APIConnectionError as exc:
+        _record_failure("no connection")
         raise LLMError(f"connection error: {exc}") from exc
 
     usage = response.usage
@@ -67,7 +78,7 @@ def parse(*, schema: type[T], system: str, user: str, workflow: str, model: str 
             model=model,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_inr=cost_inr(usage.input_tokens, usage.output_tokens),
+            cost_inr=cost_inr(usage.input_tokens, usage.output_tokens, chat=workflow == "conversation"),
             lead_id=lead_id,
         )
 

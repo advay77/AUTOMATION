@@ -19,20 +19,26 @@ class Settings(BaseSettings):
     facts_path: str = "facts.yaml"
     timezone: str = "Asia/Kolkata"
 
-    # Admin API (POST /admin/*). Empty disables the admin endpoints.
+    # Password for the dashboard and the admin API. Empty disables both.
     admin_token: str = ""
 
-    # Claude. The SDK reads ANTHROPIC_API_KEY from the environment itself.
+    # Claude
+    anthropic_api_key: str = ""
     bulk_model: str = "claude-haiku-5-5"
     chat_model: str = "claude-haiku-5-5"
     llm_effort: str = "low"
     usd_to_inr: float = 90.0
     # $ per 1M tokens, for the cost log only. Re-check against current pricing.
+    # The chat model has its own pair because it can be a bigger model.
     price_in_per_mtok: float = 0.10
     price_out_per_mtok: float = 0.50
+    chat_price_in_per_mtok: float = 0.10
+    chat_price_out_per_mtok: float = 0.50
 
     # Lead discovery
     serper_api_key: str = ""
+    serper_free_queries: int = 2500  # one-time free searches on a new account
+    serper_usd_per_1000: float = 1.0  # price after that, for the cost log only
     serper_queries_per_run: int = 8
     serper_results_per_query: int = 10
     serper_country: str = "in"

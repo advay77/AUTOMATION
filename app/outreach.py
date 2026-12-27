@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from app import db, llm, notify
+from app import activity, db, llm, notify
 from app.config import get_settings
 from app.facts import get_facts
 from app.schemas import EmailDraft, FitScore
@@ -40,7 +40,9 @@ def run_scoring() -> int:
             "SELECT * FROM leads WHERE state = ? ORDER BY id LIMIT ?", (db.ENRICHED, s.score_batch))]
     system = score_system()
     done = 0
-    for lead in leads:
+    for i, lead in enumerate(leads, start=1):
+        name = lead["business_name"] or lead["domain"]
+        activity.doing("score", f"Checking if {name} is a good client", i, len(leads))
         try:
             result = llm.parse(schema=FitScore, system=system, user=_lead_brief(lead),
                                workflow="score", lead_id=lead["id"], max_tokens=2000)
@@ -54,6 +56,8 @@ def run_scoring() -> int:
                 (result.fit_score, "; ".join(result.reasons), result.personal_hook, lead["id"]),
             )
             db.set_lead_state(conn, lead["id"], db.QUALIFIED if qualified else db.REJECTED)
+        activity.event("score", f"{name} scored {result.fit_score}/100, {'kept' if qualified else 'dropped'}",
+                       "good" if qualified else "info")
         done += 1
     log.info("scoring: %d leads", done)
     return done
@@ -92,7 +96,9 @@ def run_drafting() -> int:
     system = draft_system()
     known = get_facts().claim_ids
     done = 0
-    for lead in leads:
+    for i, lead in enumerate(leads, start=1):
+        name = lead["business_name"] or lead["domain"]
+        activity.doing("write", f"Writing an email to {name}", i, len(leads))
         user = _lead_brief(lead) + f"\n\nPersonal hook: {lead.get('personal_hook') or '-'}"
         try:
             draft = llm.parse(schema=EmailDraft, system=system, user=user, workflow="draft",
@@ -119,6 +125,7 @@ def run_drafting() -> int:
                     (lead["id"], f"followup{i}", f"Re: {draft.subject}", f"{body.strip()}\n\n{footer}", ts),
                 )
             db.set_lead_state(conn, lead["id"], db.DRAFTED if needs_review else db.READY)
+        activity.event("write", f"Wrote an email to {name}, " + ("waiting for your OK" if needs_review else "ready to send"))
         if needs_review:
             note = f"Unknown claim ids: {unknown}" if unknown else ""
             notify.request_approval(first_id, title=f"First email to {lead.get('business_name') or lead.get('domain')}",

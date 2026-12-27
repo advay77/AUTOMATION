@@ -77,6 +77,16 @@ Only needed for WhatsApp. Email and Telegram work without it.
 - [ ] Bounce rate watched in the digest; `/pause` if anything looks wrong
 - [ ] DPDP Act checked for storing personal data
 
+## Dashboard
+
+Set `ADMIN_TOKEN` in `.env` (`openssl rand -hex 32` makes a good one). The app only listens on the server itself, so open an SSH tunnel from your PC and keep it running:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 ubuntu@<server-ip>
+```
+
+Then open http://127.0.0.1:8000. If you set up the Cloudflare Tunnel for WhatsApp, the dashboard is also at `https://hooks.your-domain.com`, protected only by this password, so keep it long and private.
+
 ## Admin API
 
 With `ADMIN_TOKEN` set:

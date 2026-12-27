@@ -26,7 +26,7 @@ from pathlib import Path
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app import conversation, db, discovery, enrich, mailer, notify, outreach
+from app import activity, conversation, db, discovery, enrich, mailer, notify, outreach
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -39,9 +39,11 @@ def _guarded(name: str, fn):
     """Run a job, log failures, and ping Telegram at most once an hour per job."""
     def wrapper():
         try:
-            fn()
+            with activity.track(name):
+                fn()
         except Exception as exc:
             log.exception("job %s failed", name)
+            activity.event("system", f"Job '{name}' failed: {type(exc).__name__}", "warn")
             now = time.monotonic()
             if now - _last_error_alert.get(name, -3600) >= 3600:
                 _last_error_alert[name] = now
@@ -86,6 +88,7 @@ def daily_digest() -> str:
 
 
 def backup() -> None:
+    activity.prune()
     s = get_settings()
     folder = Path(s.backup_dir)
     folder.mkdir(parents=True, exist_ok=True)
@@ -136,6 +139,14 @@ def start() -> BackgroundScheduler:
 def stop() -> None:
     if _scheduler is not None:
         _scheduler.shutdown(wait=False)
+
+
+def next_runs() -> dict[str, str]:
+    """Next start of every scheduled job, as UTC ISO strings."""
+    if _scheduler is None or not _scheduler.running:
+        return {}
+    return {j.id: j.next_run_time.astimezone(timezone.utc).isoformat(timespec="seconds")
+            for j in _scheduler.get_jobs() if j.next_run_time}
 
 
 def run_now(name: str) -> None:

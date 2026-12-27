@@ -7,11 +7,12 @@ import json
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
-from app import conversation, db, jobs, notify, whatsapp
+from app import conversation, dashboard, db, jobs, notify, whatsapp
 from app.config import get_settings
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -36,6 +37,21 @@ def health() -> dict:
     with db.connect() as conn:
         conn.execute("SELECT 1")
     return {"ok": True}
+
+
+# ---------- dashboard ----------
+
+@app.get("/", include_in_schema=False)
+def dashboard_page() -> FileResponse:
+    # The page holds no data. It asks for the password and sends it to /api/dashboard.
+    return FileResponse(Path(__file__).parent / "static" / "dashboard.html",
+                        headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY"})
+
+
+@app.get("/api/dashboard")
+def dashboard_data(authorization: str | None = Header(default=None)) -> dict:
+    _check_admin(authorization)
+    return dashboard.snapshot()
 
 
 # ---------- WhatsApp ----------

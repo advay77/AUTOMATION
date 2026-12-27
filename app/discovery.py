@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app import db, llm
+from app import activity, db, llm
 from app.config import get_settings
 from app.facts import get_facts
 from app.schemas import SearchQueries
@@ -81,12 +81,20 @@ def run_serper() -> int:
         log.info("serper: no API key, skipped")
         return 0
     added = 0
-    for query in generate_queries(s.serper_queries_per_run):
+    activity.doing("find", "Thinking of Google searches to try")
+    queries = generate_queries(s.serper_queries_per_run)
+    for i, query in enumerate(queries, start=1):
+        activity.doing("find", f"Searching Google for \"{query}\"", i, len(queries))
+        cost = activity.serper_cost_inr()
         try:
             results = serper_search(query)
         except httpx.HTTPError as exc:
             log.warning("serper query failed %r: %s", query, exc)
+            activity.api_call("serper", "search", ok=False)
+            activity.event("find", f"Google search failed: \"{query}\"", "warn")
             continue
+        activity.api_call("serper", "search", cost_inr=cost)
+        before = added
         with db.connect() as conn:
             for item in results:
                 link = item.get("link")
@@ -99,6 +107,7 @@ def run_serper() -> int:
                     raw_json=json.dumps({"query": query, **item})[:4000],
                 )
                 added += lead_id is not None
+        activity.event("find", f"Searched Google for \"{query}\": {added - before} new businesses")
     log.info("serper: %d new leads", added)
     return added
 
@@ -122,6 +131,8 @@ def run_osm() -> int:
     added = 0
     for area in s.osm_area_list():
         for key, value in s.osm_tag_list():
+            label = f"{value.replace('_', ' ')} in {area}"
+            activity.doing("find", f"Searching OpenStreetMap for {label}")
             try:
                 resp = httpx.post(s.overpass_url, data={"data": overpass_query(area, key, value, s.osm_limit_per_query)},
                                   timeout=90, headers={"User-Agent": "lead-finder/1.0"})
@@ -129,7 +140,11 @@ def run_osm() -> int:
                 elements = resp.json().get("elements", [])
             except (httpx.HTTPError, ValueError) as exc:
                 log.warning("osm %s %s=%s failed: %s", area, key, value, exc)
+                activity.api_call("openstreetmap", "search", ok=False)
+                activity.event("find", f"OpenStreetMap search failed: {label}", "warn")
                 continue
+            activity.api_call("openstreetmap", "search")
+            before = added
             with db.connect() as conn:
                 for el in elements:
                     tags = el.get("tags", {})
@@ -150,6 +165,7 @@ def run_osm() -> int:
                         raw_json=json.dumps(tags)[:4000], email=email,
                     )
                     added += lead_id is not None
+            activity.event("find", f"Searched OpenStreetMap for {label}: {added - before} new businesses")
     log.info("osm: %d new leads", added)
     return added
 

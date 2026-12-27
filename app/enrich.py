@@ -13,7 +13,7 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
-from app import db
+from app import activity, db
 from app.config import get_settings
 from app.discovery import FREE_MAIL_DOMAINS
 
@@ -31,10 +31,13 @@ def fetch(url: str) -> str | None:
     try:
         with httpx.Client(follow_redirects=True, timeout=12, headers={"User-Agent": USER_AGENT}) as http:
             resp = http.get(url)
-        if resp.status_code != 200 or "html" not in resp.headers.get("content-type", ""):
+        ok = resp.status_code == 200 and "html" in resp.headers.get("content-type", "")
+        activity.api_call("websites", "page", ok=ok)
+        if not ok:
             return None
         return resp.text[:MAX_BYTES]
     except httpx.HTTPError:
+        activity.api_call("websites", "page", ok=False)
         return None
 
 
@@ -87,7 +90,9 @@ def hunter_lookup(domain: str) -> str | None:
         emails = resp.json().get("data", {}).get("emails", [])
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("hunter failed for %s: %s", domain, exc)
+        activity.api_call("hunter", "lookup", ok=False)
         return None
+    activity.api_call("hunter", "lookup")
     ranked = sorted(emails, key=lambda e: e.get("confidence", 0), reverse=True)
     return ranked[0]["value"].lower() if ranked else None
 
@@ -124,7 +129,9 @@ def run_enrich() -> int:
         leads = [dict(r) for r in conn.execute(
             "SELECT * FROM leads WHERE state = ? ORDER BY id LIMIT ?", (db.NEW, s.enrich_batch))]
     done = 0
-    for lead in leads:
+    for i, lead in enumerate(leads, start=1):
+        name = lead["business_name"] or lead["domain"]
+        activity.doing("enrich", f"Looking for the email of {name}", i, len(leads))
         with db.connect() as conn:
             has_contact = conn.execute("SELECT email FROM contacts WHERE lead_id = ? AND email IS NOT NULL",
                                        (lead["id"],)).fetchone()
@@ -142,6 +149,7 @@ def run_enrich() -> int:
                 if not db.add_contact_email(conn, lead["id"], email, source or "website"):
                     email = None  # already belongs to another lead
             db.set_lead_state(conn, lead["id"], db.ENRICHED if email else db.DEAD)
+        activity.event("enrich", f"Found an email for {name}" if email else f"No usable email for {name}, skipped")
         done += 1
     log.info("enrich: processed %d leads", done)
     return done

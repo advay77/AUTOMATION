@@ -40,6 +40,18 @@ uvicorn app.main:app --port 8000 --workers 1
 
 Run **one** process only: the scheduler lives inside it.
 
+## Dashboard
+
+Set `ADMIN_TOKEN` in `.env` to a long random value, start the app and open http://127.0.0.1:8000. The password is that value. One page shows what the AI is doing right now, all 8 steps, API cost per minute, per day and in total, every API's usage, the latest businesses and the timetable. It updates every 2 seconds and is read-only.
+
+To look at it without any keys, with made-up data that costs nothing and sends nothing:
+
+```bash
+python scripts/demo.py            # http://127.0.0.1:8010, password: demo
+```
+
+Costs come from logged tokens and searches multiplied by the prices in `.env`, so update the prices when you change models. Server, domain and inbox rent are not included.
+
 ## Running 24/7
 
 See [docs/DEPLOY.md](docs/DEPLOY.md): Oracle Always Free VM, Docker Compose with `restart: unless-stopped`, Cloudflare Tunnel for the WhatsApp webhook, UptimeRobot for health checks.
@@ -89,6 +101,9 @@ app/
   policy.py        the policy gate (pure function, fully tested)
   whatsapp.py      Meta Cloud API
   notify.py        Telegram approvals, alerts, commands
+  activity.py      live state, activity log, API usage log
+  dashboard.py     numbers for the dashboard page
+  static/          the dashboard page
   llm.py           Claude calls with typed output and cost log
   db.py            SQLite schema and helpers
 ```

@@ -10,7 +10,7 @@ import logging
 
 import httpx
 
-from app import db
+from app import activity, db
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -45,6 +45,7 @@ def tg_send(text: str, buttons: list[list[dict]] | None = None, force_reply: boo
     elif force_reply:
         payload["reply_markup"] = {"force_reply": True}
     data = _api("sendMessage", payload)
+    activity.api_call("telegram", "send", ok=data is not None)
     return data["result"]["message_id"] if data else None
 
 
@@ -108,6 +109,7 @@ def approve(message_id: int, new_body: str | None = None) -> str:
             db.set_lead_state(conn, msg["lead_id"], db.READY)
         conn.execute("UPDATE approvals SET decision = ?, decided_at = ? WHERE message_id = ? AND decision IS NULL",
                      ("edited" if new_body is not None else "approved", db.now_iso(), message_id))
+    activity.event("approve", f"You {'edited and ' if new_body is not None else ''}approved draft #{message_id}", "good")
     return f"Draft #{message_id} {'edited and ' if new_body is not None else ''}approved."
 
 
@@ -126,6 +128,7 @@ def reject(message_id: int) -> str:
             db.set_lead_state(conn, msg["lead_id"], db.HANDED_OFF)
         conn.execute("UPDATE approvals SET decision = 'rejected', decided_at = ? WHERE message_id = ? AND decision IS NULL",
                      (db.now_iso(), message_id))
+    activity.event("approve", f"You rejected draft #{message_id}")
     suffix = "" if msg["kind"] == "first" else " The lead is now yours to answer."
     return f"Draft #{message_id} rejected.{suffix}"
 

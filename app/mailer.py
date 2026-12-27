@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
-from app import db, notify
+from app import activity, db, notify
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -91,10 +91,15 @@ def send_email(*, mailbox: str, to: str, subject: str, body: str, in_reply_to: s
         msg["List-Unsubscribe"] = f"<mailto:{mailbox}?subject={unsubscribe_token}>"
     msg.set_content(body)
     context = ssl.create_default_context()
-    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=30) as smtp:
-        smtp.starttls(context=context)
-        smtp.login(mailbox, _password_for(mailbox))
-        smtp.send_message(msg)
+    try:
+        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=30) as smtp:
+            smtp.starttls(context=context)
+            smtp.login(mailbox, _password_for(mailbox))
+            smtp.send_message(msg)
+    except (smtplib.SMTPException, OSError):
+        activity.api_call("email", "send", ok=False)
+        raise
+    activity.api_call("email", "send")
     return msg_id
 
 
@@ -163,6 +168,9 @@ def run_cold_sends() -> int:
                                        (msg["id"], msg["status"])).rowcount
             if not claimed:
                 continue
+            name = lead["business_name"] or lead["domain"]
+            label = "first email" if msg["kind"] == "first" else "follow-up"
+            activity.doing("send", f"Sending the {label} to {name}")
             try:
                 provider_id = send_email(mailbox=mailbox, to=to, subject=msg["subject"], body=msg["body"],
                                          in_reply_to=root, unsubscribe_token=unsubscribe_token(lead["ref_code"]))
@@ -170,6 +178,7 @@ def run_cold_sends() -> int:
                 log.warning("send failed for message %s: %s", msg["id"], exc)
                 with db.connect() as conn:
                     conn.execute("UPDATE messages SET status = ? WHERE id = ?", (msg["status"], msg["id"]))
+                activity.event("send", f"Could not send to {name}, will try again", "warn")
                 break  # stop this inbox for this tick
             with db.connect() as conn:
                 ts = db.now_iso()
@@ -189,6 +198,7 @@ def run_cold_sends() -> int:
                             (mailbox, provider_id, (base + timedelta(days=days)).isoformat(timespec="seconds"),
                              msg["lead_id"], f"followup{i}"),
                         )
+            activity.event("send", f"Sent the {label} to {name}", "good")
             sent += 1
     if sent:
         log.info("cold sends: %d", sent)
@@ -268,6 +278,7 @@ def handle_bounce(recipient: str, message_id: str) -> None:
             conn.execute("UPDATE messages SET status = 'cancelled' WHERE lead_id = ? AND status IN "
                          "('queued','scheduled','held')", (contact["lead_id"],))
             db.set_lead_state(conn, contact["lead_id"], db.STOPPED)
+    activity.event("send", f"Email to {recipient} bounced, address blocked", "warn")
 
 
 def poll_inbox() -> int:
@@ -276,6 +287,7 @@ def poll_inbox() -> int:
     handled = 0
     since = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%d-%b-%Y")
     for mailbox, password in s.mailbox_list():
+        activity.doing("reply", f"Checking the inbox {mailbox} for replies")
         try:
             imap = imaplib.IMAP4_SSL(s.imap_host, s.imap_port)
             imap.login(mailbox, password)
@@ -321,6 +333,7 @@ def poll_inbox() -> int:
             imap.logout()
         except (imaplib.IMAP4.error, OSError) as exc:
             log.warning("IMAP poll failed for %s: %s", mailbox, exc)
+            activity.event("reply", f"Could not open the inbox {mailbox}", "warn")
     return handled
 
 
@@ -343,6 +356,7 @@ def sweep_no_response(days_after_last: int = 4) -> int:
 def bounce_guard() -> str | None:
     """Pause cold sends when the 7-day bounce rate passes BOUNCE_PAUSE_RATE."""
     s = get_settings()
+    note = None
     since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
     with db.connect() as conn:
         sent = conn.execute("SELECT COUNT(*) n FROM messages WHERE direction='out' AND status='sent' AND kind IN "
@@ -352,6 +366,7 @@ def bounce_guard() -> str | None:
         if sent >= s.bounce_min_sample and bounced / sent > s.bounce_pause_rate:
             db.set_setting(conn, "paused", "1")
             note = f"Cold sends paused: {bounced} bounces out of {sent} sends in 7 days. Fix the list, then /resume."
-            notify.tg_send(note)
-            return note
-    return None
+    if note:  # after the transaction, so the send can be recorded
+        activity.event("send", note, "warn")
+        notify.tg_send(note)
+    return note

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI outreach</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #e9eef3; --panel: #ffffff; --ink: #16233b; --soft: #55627a; --line: #d6dee7;
+  --blue: #257de0; --blue-wash: #e3eefb; --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+  --grid: #e4e9ef; --base: #b9c4d0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0e1622; --panel: #172232; --ink: #edf2f8; --soft: #9fadc0; --line: #2a384c;
+    --blue: #338ced; --blue-wash: #1b3452; --grid: #26344a; --base: #43546b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 19px; font-weight: 650; margin: 0; }
+h2 { font-size: 16px; font-weight: 650; margin: 0; }
+.soft { color: var(--soft); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 16px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--base); margin-right: 7px; flex: none; }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+header .end { margin-left: auto; }
+.banner { background: var(--blue-wash); padding: 9px 14px; border-radius: 6px; margin-bottom: 14px; }
+
+.top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: end; padding: 10px 0 26px; }
+#now-text { font-size: clamp(24px, 2.9vw, 36px); line-height: 1.18; font-weight: 600; letter-spacing: -.01em; margin: 4px 0 10px; overflow-wrap: anywhere; min-height: 2.36em; display: flex; align-items: end; }
+.progress { height: 6px; border-radius: 3px; background: var(--blue-wash); overflow: hidden; max-width: 460px; margin-bottom: 6px; }
+.progress i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
+.money { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 26px; margin: 0; }
+.money div { min-width: 0; }
+.money dt { color: var(--soft); font-size: 13.5px; }
+.money dd { margin: 0; font-size: 22px; font-weight: 600; white-space: nowrap; }
+
+/* The line every business travels along */
+.flow { list-style: none; margin: 0 0 18px; padding: 20px 8px 18px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); background: var(--panel); border-radius: 10px; }
+.flow li { position: relative; padding: 0 9px; }
+.flow .rail { position: relative; height: 26px; margin-bottom: 8px; }
+.flow .rail::before { content: ""; position: absolute; top: 12px; left: 26px; right: -18px; height: 2px; background: var(--line); }
+.flow li:last-child .rail::before { display: none; }
+.flow .stop { position: absolute; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--base); background: var(--panel); font-size: 13px; font-weight: 650; display: grid; place-items: center; color: var(--soft); }
+.flow .live .stop { background: var(--blue); border-color: var(--blue); color: #fff; animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 55%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
+.flow h3 { font-size: 14.5px; font-weight: 650; margin: 0; line-height: 1.25; min-height: 2.5em; }
+.flow .count { font-size: 25px; font-weight: 600; line-height: 1.15; }
+.flow p { margin: 0; font-size: 13.5px; color: var(--soft); line-height: 1.4; }
+.flow .wait { color: var(--ink); font-weight: 600; }
+.flow .when { margin-top: 6px; }
+.flow .live .when { color: var(--ink); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: start; }
+section { background: var(--panel); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
+.w7 { grid-column: span 7; } .w5 { grid-column: span 5; }
+.w12 { grid-column: span 12; }
+.switch { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.switch button { border: 0; background: none; padding: 5px 12px; cursor: pointer; font-size: 13.5px; }
+.switch button[aria-pressed=true] { background: var(--blue-wash); font-weight: 600; }
+.switch button:focus-visible { outline-offset: -2px; }
+
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: 210px; }
+#chart text { font-size: 12px; fill: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 7px 10px; border-radius: 6px; font-size: 13px; white-space: nowrap; z-index: 2; }
+.tip b { display: block; }
+
+.scroll { overflow: auto; }
+.tall { max-height: 380px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13px; position: sticky; top: 0; background: var(--panel); }
+th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td small { display: block; color: var(--soft); font-size: 13px; }
+tfoot td { font-weight: 650; border-top: 1px solid var(--base); }
+details { margin-top: 8px; font-size: 13.5px; } summary { cursor: pointer; color: var(--soft); }
+
+#log { list-style: none; margin: 0; padding: 0; }
+#log li { display: grid; grid-template-columns: 74px 10px minmax(0, 1fr); gap: 9px; padding: 5px 0; font-size: 14px; }
+#log time { color: var(--soft); font-variant-numeric: tabular-nums; }
+#log .dot { width: 8px; height: 8px; margin: 6px 0 0; }
+#log span:last-child { overflow-wrap: anywhere; }
+.empty { color: var(--soft); padding: 14px 0; margin: 0; }
+
+#login { max-width: 380px; margin: 14vh auto 0; background: var(--panel); border-radius: 10px; padding: 26px; }
+#login label { display: block; margin: 16px 0 5px; }
+#login input { width: 100%; padding: 9px 11px; border: 1px solid var(--base); border-radius: 6px; background: var(--page); }
+#login button { margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: #1b64be; color: #fff; font-weight: 600; cursor: pointer; }
+#login-error { margin: 12px 0 0; }
+.link { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 980px) {
+  .top { grid-template-columns: 1fr; gap: 20px; }
+  .w7, .w5 { grid-column: span 12; }
+  .flow { grid-template-columns: 1fr; padding: 16px; }
+  .flow li { padding: 0 0 18px 42px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
+  .flow li:last-child { padding-bottom: 0; }
+  .flow .rail { position: absolute; left: 0; top: 0; bottom: 0; height: auto; width: 26px; margin: 0; }
+  .flow .rail::before { top: 26px; bottom: 0; left: 12px; right: auto; width: 2px; height: auto; }
+  .flow h3 { min-height: 0; padding-top: 3px; }
+  .flow .count { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+  .flow p { grid-column: 1; }
+  #now-text { min-height: 0; }
+}
+@media (max-width: 560px) {
+  main { padding: 14px 14px 30px; }
+  .money { grid-template-columns: repeat(2, 1fr); }
+  header .end { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .flow .live .stop { animation: none; } .progress i { transition: none; } }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>AI outreach</h1>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Open dashboard</button>
+  <p id="login-error" role="alert" hidden></p>
+  <p class="soft">This is the ADMIN_TOKEN value in your .env file.</p>
+</form>
+
+<main id="page" hidden>
+  <header>
+    <h1>AI outreach</h1>
+    <span id="status"></span>
+    <span id="mode" class="soft"></span>
+    <span class="end soft" id="updated"></span>
+    <button class="link" id="logout" type="button">Log out</button>
+  </header>
+  <div class="banner" id="demo" hidden>Demo data. These businesses and costs are made up, and nothing is really sent.</div>
+  <div class="banner" id="offline" role="alert" hidden></div>
+
+  <div class="top">
+    <div>
+      <div class="soft" id="now-label">Right now</div>
+      <div id="now-text"></div>
+      <div class="progress" id="progress" hidden><i></i></div>
+      <div class="soft" id="now-sub"></div>
+    </div>
+    <dl class="money" id="money"></dl>
+  </div>
+
+  <ol class="flow" id="flow"></ol>
+
+  <div class="grid">
+    <section class="w7">
+      <div class="head">
+        <h2 id="chart-title"></h2>
+        <div class="switch" id="range">
+          <button type="button" data-range="minutes" aria-pressed="true">Last 60 minutes</button>
+          <button type="button" data-range="days" aria-pressed="false">Last 14 days</button>
+        </div>
+      </div>
+      <div id="chart"></div>
+      <details><summary>Show as a table</summary><div class="scroll tall"><table id="chart-table"></table></div></details>
+    </section>
+    <section class="w5">
+      <div class="head"><h2>What the AI money goes on</h2></div>
+      <div class="scroll"><table id="work"></table></div>
+    </section>
+    <section class="w5">
+      <div class="head"><h2>What just happened</h2></div>
+      <div class="scroll tall" tabindex="0" role="region" aria-label="What just happened"><ul id="log"></ul></div>
+    </section>
+    <section class="w7">
+      <div class="head"><h2>All APIs and their total cost</h2></div>
+      <div class="scroll"><table id="apis"></table></div>
+    </section>
+    <section class="w7">
+      <div class="head"><h2>Latest businesses</h2></div>
+      <div class="scroll tall" tabindex="0" role="region" aria-label="Latest businesses"><table id="leads"></table></div>
+    </section>
+    <section class="w5">
+      <div class="head"><h2>Timetable</h2></div>
+      <div class="scroll"><table id="schedule"></table></div>
+      <p class="soft" id="bounce" style="margin:12px 0 0"></p>
+    </section>
+  </div>
+  <p class="soft">Costs are worked out from the tokens and searches used, so the real bill can differ a little. Server, domain and inbox rent are not included.</p>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "outreach-password";
+let token = "", data = null, skew = 0, range = "minutes", timer = 0;
+try { token = localStorage.getItem(KEY) || ""; } catch {}
+
+// Business names come from the web, so everything is set as text, never as HTML.
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined) n.setAttribute(k, v);
+  n.append(...kids.filter(k => k !== null && k !== undefined).map(k => k instanceof Node ? k : String(k)));
+  return n;
+}
+const svg = (tag, attrs, text) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+const num = n => Number(n || 0).toLocaleString("en-IN");
+function rupees(n) {
+  n = Number(n || 0);
+  if (n === 0) return "₹0";
+  if (n < 0.000001) return "under ₹0.000001";
+  const d = n < 0.0001 ? 6 : n < 0.01 ? 4 : n < 1 ? 3 : 2;
+  return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+const zone = () => ({ timeZone: data.timezone });
+const clock = (iso, sec) => new Date(iso).toLocaleTimeString("en-IN", { ...zone(), hour: "numeric", minute: "2-digit", ...(sec ? { second: "2-digit" } : {}), hour12: true });
+const dayName = iso => new Date(iso).toLocaleDateString("en-IN", { ...zone(), day: "numeric", month: "short" });
+const serverNow = () => Date.now() + skew;
+function span(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + " sec";
+  if (s < 3600) return Math.floor(s / 60) + " min" + (s < 600 && s % 60 ? " " + (s % 60) + " sec" : "");
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h + " hr" + (m ? " " + m + " min" : "");
+}
+const until = iso => { const ms = new Date(iso) - serverNow(); return ms <= 1000 ? "any moment" : "in " + span(ms); };
+
+const STATES = { new: "Just found", enriched: "Email found", dead: "No email", qualified: "Good fit", rejected: "Not a fit", drafted: "Waiting for your OK", ready: "Ready to send", contacted: "Emailed", no_response: "No reply", in_conversation: "Chatting", handed_off: "Hot lead", stopped: "Stopped" };
+
+function table(node, heads, rows, foot) {
+  const cell = (tag, v, i) => el(tag, { class: heads[i][1] }, ...(Array.isArray(v) ? v : [v]));
+  const tr = r => el("tr", {}, ...r.map((v, i) => cell("td", v, i)));
+  node.replaceChildren(el("thead", {}, el("tr", {}, ...heads.map((h, i) => { const c = cell("th", h[0], i); c.scope = "col"; return c; }))),
+    el("tbody", {}, ...rows.map(tr)), ...(foot ? [el("tfoot", {}, tr(foot))] : []));
+}
+
+function drawNow() {
+  const live = data.running.filter(r => r.text);
+  const job = live[live.length - 1];
+  const next = data.schedule.filter(s => s.next).sort((a, b) => a.next.localeCompare(b.next))[0];
+  $("now-label").textContent = job ? "The AI is doing this right now" : "Right now";
+  $("now-text").textContent = job ? job.text : data.scheduler ? "Nothing to do. Waiting for the next job." : "The timetable is switched off, so nothing will run.";
+  $("progress").hidden = !(job && job.total);
+  if (job && job.total) $("progress").firstElementChild.style.width = 100 * job.done / job.total + "%";
+  $("now-sub").textContent = job
+    ? (job.total ? `${job.done} of ${job.total}, ` : "") + span(serverNow() - new Date(job.since)) + " on this" + (live.length > 1 ? `, and ${live.length - 1} more at the same time` : "")
+    : next ? `Next: ${next.name.toLowerCase()}, ${until(next.next)}` : "";
+}
+
+function drawTimes() {  // the parts that tick every second between updates
+  drawNow();
+  document.querySelectorAll("[data-until]").forEach(n => { n.textContent = (n.dataset.prefix || "") + until(n.dataset.until); });
+}
+
+function drawMoney() {
+  const c = data.cost;
+  const items = [["This minute", c.this_minute], ["Average a minute today", c.per_minute_today], ["Last hour", c.last_hour],
+    ["Today", c.today], ["This month", c.month], ["Total so far", c.total]];
+  $("money").replaceChildren(...items.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, rupees(v)))));
+}
+
+function drawFlow() {
+  $("flow").replaceChildren(...data.steps.map((s, i) => {
+    const when = el("p", { class: "when" });
+    if (s.live) when.textContent = "Working now";
+    else if (s.id === "send" && data.paused) when.textContent = "Paused";
+    else if (s.next_run) { when.dataset.until = s.next_run; when.dataset.prefix = "Next "; }
+    return el("li", s.live ? { class: "live" } : {},
+      el("div", { class: "rail", "aria-hidden": "true" }, el("span", { class: "stop" }, i + 1)),
+      el("h3", {}, s.name), el("div", { class: "count" }, num(s.total)), el("p", {}, s.unit),
+      el("p", {}, `${num(s.today)} today`),
+      s.waiting ? el("p", { class: "wait" }, `${num(s.waiting)} waiting`) : null,
+      s.note ? el("p", {}, s.note) : null, when);
+  }));
+}
+
+function niceMax(v) {
+  if (!v) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 4, 5, 10].map(m => m * p).find(m => m >= v * 0.9999);
+}
+function drawChart() {
+  const list = data.cost[range], minutes = range === "minutes", box = $("chart");
+  const label = b => minutes ? clock(b.start) : dayName(b.start);
+  $("chart-title").textContent = minutes ? "API cost every minute" : "API cost every day";
+  const w = Math.max(box.clientWidth, 260), h = 210, left = 58, bottom = 24, top = 10, plot = h - top - bottom;
+  const max = niceMax(Math.max(...list.map(b => b.cost))), slot = (w - left) / list.length, bar = Math.min(24, Math.max(2, slot - 2));
+  const s = svg("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${$("chart-title").textContent}. Total ${rupees(list.reduce((a, b) => a + b.cost, 0))}.` });
+  const any = list.some(b => b.cost);
+  for (const f of [0, .5, 1]) {
+    const y = top + plot * (1 - f);
+    s.append(svg("line", { x1: left, x2: w, y1: y, y2: y, stroke: f ? "var(--grid)" : "var(--base)" }));
+    if (any || !f) s.append(svg("text", { x: left - 8, y: y + 4, "text-anchor": "end" }, "₹" + +(max * f).toPrecision(3)));
+  }
+  const every = minutes ? (w < 520 ? 20 : 10) : (w < 520 ? 4 : 2);
+  list.forEach((b, i) => {
+    const x = left + i * slot, bh = b.cost ? Math.max(2, plot * b.cost / max) : 0, y = top + plot - bh, r = Math.min(4, bar / 2, bh);
+    const bx = x + (slot - bar) / 2;
+    if (bh) s.append(svg("path", { d: `M${bx},${y + bh}V${y + r}Q${bx},${y} ${bx + r},${y}H${bx + bar - r}Q${bx + bar},${y} ${bx + bar},${y + r}V${y + bh}Z`, fill: "var(--blue)" }));
+    const last = i === list.length - 1;
+    if (last || ((list.length - 1 - i) % every === 0 && i > 1)) s.append(svg("text", { x: last ? w : x + slot / 2, y: h - 6, "text-anchor": last ? "end" : "middle" }, last ? (minutes ? "Now" : "Today") : label(b)));
+    const hit = svg("rect", { x, y: 0, width: slot, height: h - bottom, fill: "transparent" });
+    hit.addEventListener("pointerenter", () => showTip(b, x + slot / 2, w, label(b)));
+    s.append(hit);
+  });
+  if (!any) s.append(svg("text", { x: left + (w - left) / 2, y: h / 2, "text-anchor": "middle" }, minutes ? "No API cost in the last 60 minutes" : "No API cost yet"));
+  s.addEventListener("pointerleave", () => box.querySelector(".tip")?.remove());
+  box.replaceChildren(s);
+  table($("chart-table"), [[minutes ? "Minute" : "Day"], ["Cost", "num"]], list.filter(b => b.cost).reverse().map(b => [label(b), rupees(b.cost)]));
+}
+function showTip(b, x, w, name) {
+  $("chart").querySelector(".tip")?.remove();
+  const parts = Object.entries(b.parts).sort((a, c) => c[1] - a[1]);
+  const tip = el("div", { class: "tip" }, el("b", {}, `${name}: ${rupees(b.cost)}`), ...parts.map(([k, v]) => el("div", {}, `${k} ${rupees(v)}`)));
+  $("chart").append(tip);
+  tip.style.top = "4px";
+  tip.style.left = Math.min(Math.max(x - tip.offsetWidth / 2, 0), w - tip.offsetWidth) + "px";
+}
+
+function drawTables() {
+  const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0), W = data.work, A = data.apis;
+  table($("work"), [["Work"], ["Times", "num"], ["Tokens", "num"], ["Today", "num"], ["Total", "num"]],
+    W.map(r => [r.name, num(r.calls), num(r.tokens), rupees(r.today), rupees(r.total)]),
+    ["All AI work", num(sum(W, "calls")), num(sum(W, "tokens")), rupees(sum(W, "today")), rupees(sum(W, "total"))]);
+  table($("apis"), [["API"], ["Calls today", "num"], ["All calls", "num"], ["Failed", "num"], ["Total cost", "num"]],
+    A.map(r => [[el("span", { class: "dot" + (r.ready ? " good" : "") }), r.name, el("small", {}, r.ready ? r.note || "Connected" : "Not set up yet")],
+      num(r.today), num(r.calls), num(r.failed), rupees(r.cost)]),
+    ["All APIs", num(sum(A, "today")), num(sum(A, "calls")), num(sum(A, "failed")), rupees(sum(A, "cost"))]);
+  if (data.leads.length) table($("leads"), [["Business"], ["Fit", "num"], ["Where it is now"], ["AI cost", "num"], ["Updated", "num"]],
+    data.leads.map(l => [[l.name || l.domain || "No name", el("small", {}, [l.domain, l.city].filter(Boolean).join(", "))],
+      l.score ?? "", STATES[l.state] || l.state, rupees(l.cost), dayName(l.updated_at) + ", " + clock(l.updated_at)]));
+  else $("leads").replaceChildren(el("tbody", {}, el("tr", {}, el("td", { class: "soft" }, "No businesses yet. The first search runs at 7 in the morning."))));
+  table($("schedule"), [["Job"], ["Next run", "num"], ["Last run", "num"]], data.schedule.map(s => [s.name,
+    s.next ? el("span", { "data-until": s.next }) : "Off", s.last ? clock(s.last.at) + (s.last.ok ? "" : ", failed") : "Not yet"]));
+  const b = data.bounce;
+  $("bounce").textContent = b.sent ? `${num(b.bounced)} of ${num(b.sent)} emails bounced in the last 7 days.` : "No emails sent in the last 7 days.";
+}
+
+function drawLog() {
+  $("log").replaceChildren(...(data.events.length ? data.events.map(e => el("li", {},
+    el("time", { datetime: e.created_at }, clock(e.created_at)), el("span", { class: "dot " + (e.level === "info" ? "" : e.level), role: "img", "aria-label": { good: "Good", warn: "Problem" }[e.level] || "Update" }),
+    el("span", {}, (e.level === "warn" ? "Problem: " : "") + e.text))) : [el("li", { class: "empty", style: "display:block" }, "Nothing yet. Every step will show up here.")]));
+}
+
+function draw() {
+  const claude = data.apis[0];
+  const [cls, text] = !data.scheduler ? ["bad", "Timetable off"] : !claude.ready ? ["warn", "Running, but Claude AI is not set up"] : data.paused ? ["warn", "Running, email sending paused"] : ["good", "Running"];
+  $("status").replaceChildren(el("span", { class: "dot " + cls }), text);
+  $("mode").textContent = data.mode === "auto" ? "Safe replies go out on their own" : "You approve every email";
+  const pace = data.cost.month_pace;
+  $("updated").textContent = pace === null ? "" : `At this pace, about ${rupees(pace)} a month`;
+  $("demo").hidden = !data.demo;
+  drawMoney(); drawFlow(); if (!$("chart").matches(":hover")) drawChart(); drawTables(); drawLog(); drawTimes();
+}
+
+function showLogin(message) {
+  clearTimeout(timer);
+  $("page").hidden = true; $("login").hidden = false;
+  $("login-error").hidden = !message; $("login-error").textContent = message || "";
+  $("password").focus();
+}
+async function load() {
+  clearTimeout(timer);
+  let wait = 2000;
+  if (!document.hidden) {
+    try {
+      const res = await fetch("api/dashboard", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      if (res.status === 401) return showLogin("That password is not right.");
+      if (res.status === 404) return showLogin("No password is set. Add ADMIN_TOKEN to your .env file and restart the app.");
+      if (!res.ok) throw new Error("error " + res.status);
+      data = await res.json();
+      skew = new Date(data.now) - Date.now();
+      $("login").hidden = true; $("page").hidden = false; $("offline").hidden = true;
+      draw();
+    } catch (err) {
+      console.error(err);
+      wait = 5000;
+      if (!data) { $("page").hidden = true; showLogin("The app is not answering. Check that it is running, then try again."); return; }
+      $("offline").hidden = false;
+      $("offline").textContent = `Lost connection to the app. These numbers are from ${clock(data.now, true)}. Trying again.`;
+    }
+  }
+  timer = setTimeout(load, wait);
+}
+$("login").addEventListener("submit", e => {
+  e.preventDefault();
+  token = $("password").value.trim();
+  try { localStorage.setItem(KEY, token); } catch {}
+  load();
+});
+$("logout").addEventListener("click", () => { token = ""; data = null; $("password").value = ""; try { localStorage.removeItem(KEY); } catch {} showLogin(); });
+$("range").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  range = b.dataset.range;
+  $("range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  drawChart();
+});
+addEventListener("resize", () => data && drawChart());
+document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(); });
+setInterval(() => { if (data && !$("page").hidden && $("offline").hidden) drawTimes(); }, 1000);
+if (token) load(); else showLogin();
+</script>
+</body>
+</html>
